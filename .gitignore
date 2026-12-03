@@ -1,0 +1,10 @@
+# Raw Olist data (download from Kaggle; see data/raw/README.md)
+/*.csv
+data/raw/*.csv
+data/processed/
+# Python
+__pycache__/
+*.pyc
+.venv/
+# Local tooling
+.claude/

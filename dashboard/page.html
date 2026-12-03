@@ -1,0 +1,153 @@
+<meta name="dash-one-writer">
+<meta name="dash-form" content="dashboard">
+<link rel="stylesheet" href="style.css">
+<div class="ol">
+  <header class="ol-head" id="top">
+    <h1 class="ol-title">Brazilian E-Commerce Analytics</h1>
+    <p class="ol-take" id="takeaway">In the selected period customers placed <b data-draw="kv" data-source="kpis" data-field="orders" data-row="0" data-fmt="int" class="dash-skeleton">—</b> orders worth <b data-draw="kv" data-source="kpis" data-field="revenue" data-row="0" data-fmt="brl" class="dash-skeleton">—</b>. <b data-draw="kv" data-source="kpis" data-field="late_rate" data-row="0" data-fmt="pct" class="dash-skeleton">—</b> of delivered orders arrived late, and late orders averaged <b data-draw="kv" data-source="kpis" data-field="review_late" data-row="0" data-fmt="d2" class="dash-skeleton">—</b> stars against <b data-draw="kv" data-source="kpis" data-field="review_ontime" data-row="0" data-fmt="d2" class="dash-skeleton">—</b> for on-time ones.</p>
+  </header>
+
+  <nav class="ol-tabs" role="tablist" aria-label="Dashboard pages" id="nav">
+    <button type="button" class="ol-tab is-on" role="tab" data-tab="overview" aria-controls="overview" aria-selected="true">Executive overview</button>
+    <button type="button" class="ol-tab" role="tab" data-tab="sales" aria-controls="sales" aria-selected="false" tabindex="-1">Sales</button>
+    <button type="button" class="ol-tab" role="tab" data-tab="customers" aria-controls="customers" aria-selected="false" tabindex="-1">Customers</button>
+    <button type="button" class="ol-tab" role="tab" data-tab="products" aria-controls="products" aria-selected="false" tabindex="-1">Products &amp; sellers</button>
+    <button type="button" class="ol-tab" role="tab" data-tab="delivery" aria-controls="delivery" aria-selected="false" tabindex="-1">Delivery &amp; operations</button>
+    <button type="button" class="ol-tab" role="tab" data-tab="satisfaction" aria-controls="satisfaction" aria-selected="false" tabindex="-1">Customer satisfaction</button>
+  </nav>
+
+  <div class="ol-filters" id="filters" role="group" aria-label="Filters">
+    <label class="ol-f"><span>From</span><select class="dash-select" data-draw="f-from" data-source="dims" aria-label="From month"></select></label>
+    <label class="ol-f"><span>To</span><select class="dash-select" data-draw="f-to" data-source="dims" aria-label="To month"></select></label>
+    <label class="ol-f"><span>Category</span><select class="dash-select" data-draw="f-cat" data-source="dims" aria-label="Product category"></select></label>
+    <label class="ol-f"><span>Customer state</span><select class="dash-select" data-draw="f-state" data-source="dims" aria-label="Customer state"></select></label>
+    <label class="ol-f"><span>Orders</span><select class="dash-select ol-scope" aria-label="Order status scope">
+      <option value="delivered">Delivered only</option>
+      <option value="valid">All except canceled &amp; unavailable</option>
+      <option value="all">All statuses</option>
+    </select></label>
+    <button type="button" class="ol-reset">Reset filters</button>
+    <div class="ol-chips" data-draw="f-chips" aria-live="polite"></div>
+  </div>
+
+  <!-- ===================== 1. EXECUTIVE OVERVIEW ===================== -->
+  <section class="ol-page" id="overview" aria-label="Executive overview">
+    <div class="ol-kpis">
+      <div class="ol-card" id="k-revenue"><p class="ol-kl">Revenue</p><p class="ol-kv"><span data-draw="kv" data-source="kpis" data-field="revenue" data-row="0" data-fmt="brl" class="dash-skeleton">—</span></p><p class="ol-ks"><span data-draw="kv" data-source="kpis" data-field="last_growth" data-row="0" data-fmt="sgn" data-good="up" class="dash-skeleton">—</span> in <span data-draw="kv" data-source="kpis" data-field="last_month" data-row="0">—</span> vs prior month</p></div>
+      <div class="ol-card" id="k-orders"><p class="ol-kl">Orders</p><p class="ol-kv"><span data-draw="kv" data-source="kpis" data-field="orders" data-row="0" data-fmt="int" class="dash-skeleton">—</span></p><p class="ol-ks">Distinct orders in scope</p></div>
+      <div class="ol-card" id="k-aov"><p class="ol-kl">Average order value</p><p class="ol-kv"><span data-draw="kv" data-source="kpis" data-field="aov" data-row="0" data-fmt="brl2" class="dash-skeleton">—</span></p><p class="ol-ks">Revenue ÷ orders</p></div>
+      <div class="ol-card" id="k-customers"><p class="ol-kl">Customers</p><p class="ol-kv"><span data-draw="kv" data-source="kpis" data-field="customers" data-row="0" data-fmt="int" class="dash-skeleton">—</span></p><p class="ol-ks">Unique people (customer_unique_id)</p></div>
+      <div class="ol-card" id="k-review"><p class="ol-kl">Average review</p><p class="ol-kv"><span data-draw="kv" data-source="kpis" data-field="review_avg" data-row="0" data-fmt="d2" class="dash-skeleton">—</span> <small>/ 5</small></p><p class="ol-ks"><span data-draw="kv" data-source="kpis" data-field="pos_rate" data-row="0" data-fmt="pct" class="dash-skeleton">—</span> rated 4–5 stars</p></div>
+    </div>
+    <div class="ol-grid">
+      <div class="ol-panel ol-wide" id="p-trend"><h2>Monthly revenue</h2><p class="ol-cap">Item price + freight by purchase month. Hollow points mark months with too few orders to compare (the dataset's first and last months).</p><div class="ol-chart dash-skeleton" data-draw="c-trend" data-source="monthly"></div></div>
+      <div class="ol-panel" id="p-status"><h2>Order status distribution</h2><p class="ol-cap">All statuses, whatever the Orders filter.</p><div class="ol-chart dash-skeleton" data-draw="c-status" data-source="status"></div></div>
+      <div class="ol-panel" id="p-topcat"><h2>Revenue performance by category</h2><p class="ol-cap">Top 8 categories. Click a bar to filter the whole dashboard.</p><div class="ol-chart dash-skeleton" data-draw="c-topcat" data-source="categories"></div></div>
+    </div>
+  </section>
+
+  <!-- ===================== 2. SALES ===================== -->
+  <section class="ol-page" id="sales" aria-label="Sales analytics" hidden>
+    <div class="ol-kpis">
+      <div class="ol-card" id="k-s-rev"><p class="ol-kl">Revenue</p><p class="ol-kv"><span data-draw="kv" data-source="kpis" data-field="revenue" data-row="0" data-fmt="brl" class="dash-skeleton">—</span></p><p class="ol-ks">Product sales + freight</p></div>
+      <div class="ol-card" id="k-s-prod"><p class="ol-kl">Product sales</p><p class="ol-kv"><span data-draw="kv" data-source="kpis" data-field="product" data-row="0" data-fmt="brl" class="dash-skeleton">—</span></p><p class="ol-ks">Sum of item price</p></div>
+      <div class="ol-card" id="k-s-freight"><p class="ol-kl">Freight</p><p class="ol-kv"><span data-draw="kv" data-source="kpis" data-field="freight" data-row="0" data-fmt="brl" class="dash-skeleton">—</span></p><p class="ol-ks">Sum of freight value</p></div>
+      <div class="ol-card" id="k-s-growth"><p class="ol-kl">Latest monthly growth</p><p class="ol-kv"><span data-draw="kv" data-source="kpis" data-field="last_growth" data-row="0" data-fmt="sgn" data-good="up" class="dash-skeleton">—</span></p><p class="ol-ks"><span data-draw="kv" data-source="kpis" data-field="last_month" data-row="0">—</span> vs prior month</p></div>
+      <div class="ol-card" id="k-s-rpc"><p class="ol-kl">Revenue per customer</p><p class="ol-kv"><span data-draw="kv" data-source="kpis" data-field="rev_per_customer" data-row="0" data-fmt="brl2" class="dash-skeleton">—</span></p><p class="ol-ks">Revenue ÷ unique customers</p></div>
+    </div>
+    <div class="ol-grid">
+      <div class="ol-panel ol-wide" id="p-rev-month"><h2>Revenue by month</h2><p class="ol-cap">Grey bars are months with too few orders to compare.</p><div class="ol-chart dash-skeleton" data-draw="c-rev-month" data-source="monthly"></div></div>
+      <div class="ol-panel" id="p-growth"><h2>Month-over-month revenue growth</h2><p class="ol-cap">Change in revenue against the previous month.</p><div class="ol-chart dash-skeleton" data-draw="c-growth" data-source="monthly"></div></div>
+      <div class="ol-panel" id="p-aov"><h2>Average order value over time</h2><p class="ol-cap">Revenue ÷ orders per month.</p><div class="ol-chart dash-skeleton" data-draw="c-aov" data-source="monthly"></div></div>
+      <div class="ol-panel" id="p-paymethod"><h2>Revenue by payment method</h2><p class="ol-cap">Payment value, which includes interest on instalments, so it is not added to revenue.</p><div class="ol-chart dash-skeleton" data-draw="c-paymethod" data-source="payments"></div></div>
+      <div class="ol-panel" id="p-install"><h2>Credit-card instalments</h2><p class="ol-cap">Credit-card orders by number of instalments.</p><div class="ol-chart dash-skeleton" data-draw="c-install" data-source="installments"></div></div>
+    </div>
+  </section>
+
+  <!-- ===================== 3. CUSTOMERS ===================== -->
+  <section class="ol-page" id="customers" aria-label="Customer analytics" hidden>
+    <div class="ol-kpis">
+      <div class="ol-card" id="k-c-cust"><p class="ol-kl">Customers</p><p class="ol-kv"><span data-draw="kv" data-source="kpis" data-field="customers" data-row="0" data-fmt="int" class="dash-skeleton">—</span></p><p class="ol-ks">Unique people</p></div>
+      <div class="ol-card" id="k-c-rep"><p class="ol-kl">Repeat customer rate</p><p class="ol-kv"><span data-draw="kv" data-source="kpis" data-field="repeat_rate" data-row="0" data-fmt="pct" class="dash-skeleton">—</span></p><p class="ol-ks"><span data-draw="kv" data-source="kpis" data-field="repeat_customers" data-row="0" data-fmt="int" class="dash-skeleton">—</span> customers with 2+ orders</p></div>
+      <div class="ol-card" id="k-c-repo"><p class="ol-kl">Orders from repeat customers</p><p class="ol-kv"><span data-draw="kv" data-source="kpis" data-field="repeat_order_share" data-row="0" data-fmt="pct" class="dash-skeleton">—</span></p><p class="ol-ks">Order-level view of repeat buying</p></div>
+      <div class="ol-card" id="k-c-opc"><p class="ol-kl">Orders per customer</p><p class="ol-kv"><span data-draw="kv" data-source="kpis" data-field="orders_per_customer" data-row="0" data-fmt="d2" class="dash-skeleton">—</span></p><p class="ol-ks">Orders ÷ unique customers</p></div>
+    </div>
+    <div class="ol-grid">
+      <div class="ol-panel" id="p-map-cust"><h2>Customers by state</h2><p class="ol-cap">Tile map, darker is more. Click a state to filter.</p><div class="ol-chart dash-skeleton" data-draw="c-map-cust" data-source="states"></div></div>
+      <div class="ol-panel" id="p-state-rev"><h2>Revenue by customer state</h2><p class="ol-cap">Top 10 states.</p><div class="ol-chart dash-skeleton" data-draw="c-state-rev" data-source="states"></div></div>
+      <div class="ol-panel" id="p-freq"><h2>Customer order frequency</h2><p class="ol-cap">Unique customers by orders placed in the period.</p><div class="ol-chart dash-skeleton" data-draw="c-freq" data-source="cust_freq"></div></div>
+      <div class="ol-panel" id="p-value"><h2>Customer value segments</h2><p class="ol-cap">Unique customers by total spend in the period.</p><div class="ol-chart dash-skeleton" data-draw="c-value" data-source="cust_value"></div></div>
+    </div>
+  </section>
+
+  <!-- ===================== 4. PRODUCTS & SELLERS ===================== -->
+  <section class="ol-page" id="products" aria-label="Product analytics" hidden>
+    <div class="ol-kpis">
+      <div class="ol-card" id="k-p-items"><p class="ol-kl">Items sold</p><p class="ol-kv"><span data-draw="kv" data-source="kpis" data-field="items" data-row="0" data-fmt="int" class="dash-skeleton">—</span></p><p class="ol-ks">Order-item rows</p></div>
+      <div class="ol-card" id="k-p-price"><p class="ol-kl">Average item price</p><p class="ol-kv"><span data-draw="kv" data-source="kpis" data-field="avg_item_price" data-row="0" data-fmt="brl2" class="dash-skeleton">—</span></p><p class="ol-ks">Excluding freight</p></div>
+      <div class="ol-card" id="k-p-cats"><p class="ol-kl">Categories sold</p><p class="ol-kv"><span data-draw="kv" data-source="kpis" data-field="categories" data-row="0" data-fmt="int" class="dash-skeleton">—</span></p><p class="ol-ks">With at least one item</p></div>
+      <div class="ol-card" id="k-p-sellers"><p class="ol-kl">Active sellers</p><p class="ol-kv"><span data-draw="kv" data-source="kpis" data-field="sellers" data-row="0" data-fmt="int" class="dash-skeleton">—</span></p><p class="ol-ks">Top 10% earn <span data-draw="kv" data-source="kpis" data-field="top_seller_share" data-row="0" data-fmt="pct" class="dash-skeleton">—</span> of revenue</p></div>
+    </div>
+    <div class="ol-grid">
+      <div class="ol-panel" id="p-cat-rev"><h2>Top categories by revenue</h2><p class="ol-cap">Click a bar to filter.</p><div class="ol-chart dash-skeleton" data-draw="c-cat-rev" data-source="categories"></div></div>
+      <div class="ol-panel" id="p-cat-items"><h2>Product demand: items sold</h2><p class="ol-cap">Top 12 categories by units.</p><div class="ol-chart dash-skeleton" data-draw="c-cat-items" data-source="categories"></div></div>
+      <div class="ol-panel ol-wide" id="p-cat-table"><h2>Category performance and contribution</h2><p class="ol-cap">Top 20 categories by revenue. Click a row to filter.</p>
+        <div class="ol-tablewrap"><table class="ol-table" data-source="categories" data-row-key="category">
+          <thead><tr><th data-field="rank" class="num">#</th><th data-field="category">Category</th><th data-field="revenue" class="num">Revenue</th><th data-field="share" class="num">Share</th><th data-field="cum_share" class="num">Cumulative</th><th data-field="items" class="num">Items</th><th data-field="orders" class="num">Orders</th><th data-field="review_avg" class="num">Avg review</th></tr></thead>
+          <tbody data-draw="t-cats"></tbody>
+        </table></div></div>
+      <div class="ol-panel" id="p-sellers"><h2>Top 10 sellers</h2><p class="ol-cap">Seller ids are anonymised; the state is the seller's.</p><div class="ol-chart dash-skeleton" data-draw="c-sellers" data-source="sellers_top"></div></div>
+      <div class="ol-panel" id="p-seller-states"><h2>Revenue by seller state</h2><p class="ol-cap">Where the goods ship from.</p><div class="ol-chart dash-skeleton" data-draw="c-seller-states" data-source="seller_states"></div></div>
+    </div>
+  </section>
+
+  <!-- ===================== 5. DELIVERY ===================== -->
+  <section class="ol-page" id="delivery" aria-label="Delivery and operations" hidden>
+    <div class="ol-kpis">
+      <div class="ol-card" id="k-d-days"><p class="ol-kl">Average delivery time</p><p class="ol-kv"><span data-draw="kv" data-source="kpis" data-field="deliv_days" data-row="0" data-fmt="d1" class="dash-skeleton">—</span> <small>days</small></p><p class="ol-ks">Estimate given: <span data-draw="kv" data-source="kpis" data-field="est_days" data-row="0" data-fmt="d1" class="dash-skeleton">—</span> days</p></div>
+      <div class="ol-card" id="k-d-ontime"><p class="ol-kl">On-time delivery rate</p><p class="ol-kv"><span data-draw="kv" data-source="kpis" data-field="ontime_rate" data-row="0" data-fmt="pct" class="dash-skeleton">—</span></p><p class="ol-ks">Delivered on or before the estimated day</p></div>
+      <div class="ol-card" id="k-d-late"><p class="ol-kl">Late delivery rate</p><p class="ol-kv"><span data-draw="kv" data-source="kpis" data-field="late_rate" data-row="0" data-fmt="pct" class="dash-skeleton">—</span></p><p class="ol-ks">Delivered after the estimated day</p></div>
+      <div class="ol-card" id="k-d-delay"><p class="ol-kl">Average delay when late</p><p class="ol-kv"><span data-draw="kv" data-source="kpis" data-field="avg_delay_late" data-row="0" data-fmt="d1" class="dash-skeleton">—</span> <small>days</small></p><p class="ol-ks">Past the estimated date</p></div>
+    </div>
+    <div class="ol-grid">
+      <div class="ol-panel ol-wide" id="p-est-act"><h2>Estimated versus actual delivery time</h2><p class="ol-cap">Average days from purchase, by purchase month. Estimates are consistently longer than actual delivery.</p><div class="ol-chart dash-skeleton" data-draw="c-est-act" data-source="monthly"></div></div>
+      <div class="ol-panel" id="p-dhist"><h2>Delivery time distribution</h2><p class="ol-cap">Delivered orders by days from purchase to delivery.</p><div class="ol-chart dash-skeleton" data-draw="c-dhist" data-source="deliv_hist"></div></div>
+      <div class="ol-panel" id="p-delay"><h2>Delivery against the estimate</h2><p class="ol-cap">Red bars are late deliveries.</p><div class="ol-chart dash-skeleton" data-draw="c-delay" data-source="delay"></div></div>
+      <div class="ol-panel" id="p-map-late"><h2>Late delivery rate by state</h2><p class="ol-cap">Customer state. Darker is worse. Click to filter.</p><div class="ol-chart dash-skeleton" data-draw="c-map-late" data-source="states"></div></div>
+      <div class="ol-panel" id="p-state-days"><h2>Slowest states</h2><p class="ol-cap">Average delivery days, states with 100+ orders.</p><div class="ol-chart dash-skeleton" data-draw="c-state-days" data-source="states"></div></div>
+    </div>
+  </section>
+
+  <!-- ===================== 6. SATISFACTION ===================== -->
+  <section class="ol-page" id="satisfaction" aria-label="Customer satisfaction" hidden>
+    <div class="ol-kpis">
+      <div class="ol-card" id="k-r-avg"><p class="ol-kl">Average review score</p><p class="ol-kv"><span data-draw="kv" data-source="kpis" data-field="review_avg" data-row="0" data-fmt="d2" class="dash-skeleton">—</span> <small>/ 5</small></p><p class="ol-ks"><span data-draw="kv" data-source="kpis" data-field="reviews" data-row="0" data-fmt="int" class="dash-skeleton">—</span> reviewed orders</p></div>
+      <div class="ol-card" id="k-r-pos"><p class="ol-kl">Positive reviews</p><p class="ol-kv"><span data-draw="kv" data-source="kpis" data-field="pos_rate" data-row="0" data-fmt="pct" class="dash-skeleton">—</span></p><p class="ol-ks">Score 4 or 5</p></div>
+      <div class="ol-card" id="k-r-neg"><p class="ol-kl">Negative reviews</p><p class="ol-kv"><span data-draw="kv" data-source="kpis" data-field="neg_rate" data-row="0" data-fmt="pct" class="dash-skeleton">—</span></p><p class="ol-ks">Score 1 or 2</p></div>
+      <div class="ol-card" id="k-r-late"><p class="ol-kl">Review when late vs on time</p><p class="ol-kv"><span data-draw="kv" data-source="kpis" data-field="review_late" data-row="0" data-fmt="d2" class="dash-skeleton">—</span> <small>vs</small> <span data-draw="kv" data-source="kpis" data-field="review_ontime" data-row="0" data-fmt="d2" class="dash-skeleton">—</span></p><p class="ol-ks">Average stars, delivered orders</p></div>
+    </div>
+    <div class="ol-grid">
+      <div class="ol-panel" id="p-rdist"><h2>Review score distribution</h2><p class="ol-cap">Share of reviewed orders per score.</p><div class="ol-chart dash-skeleton" data-draw="c-rdist" data-source="reviews"></div></div>
+      <div class="ol-panel" id="p-r-delay"><h2>Reviews versus delivery performance</h2><p class="ol-cap">Average score by delivery timing. An association, not proof of cause.</p><div class="ol-chart dash-skeleton" data-draw="c-r-delay" data-source="delay"></div></div>
+      <div class="ol-panel" id="p-r-low"><h2>Lowest-rated categories</h2><p class="ol-cap">Categories with 100+ reviewed orders.</p><div class="ol-chart dash-skeleton" data-draw="c-r-low" data-source="categories"></div></div>
+      <div class="ol-panel" id="p-r-high"><h2>Highest-rated categories</h2><p class="ol-cap">Categories with 100+ reviewed orders.</p><div class="ol-chart dash-skeleton" data-draw="c-r-high" data-source="categories"></div></div>
+      <div class="ol-panel ol-wide" id="p-r-month"><h2>Average review by month</h2><p class="ol-cap">Hover to see that month's late-delivery rate alongside.</p><div class="ol-chart dash-skeleton" data-draw="c-r-month" data-source="monthly"></div></div>
+    </div>
+  </section>
+
+  <details class="ol-defs" id="definitions">
+    <summary>Definitions and data notes</summary>
+    <ul>
+      <li><b>Revenue</b> is item price + freight for the orders in scope (the Orders filter; "Delivered only" by default). When a category is chosen, only that category's items count. Payment value is reported separately and never added to revenue: it includes instalment interest and vouchers.</li>
+      <li><b>Orders</b> are distinct orders. With a category chosen, an order counts if it contains at least one item of that category, so order-level figures (delivery, reviews, payments) describe those whole orders.</li>
+      <li><b>Customers</b> are unique people (customer_unique_id). The raw customer_id is per order, so counting it would treat every order as a new customer.</li>
+      <li><b>Repeat customer rate</b> is the share of customers with 2+ orders in the period (customer level). <b>Orders from repeat customers</b> is the share of orders placed by them (order level).</li>
+      <li><b>Late</b> means delivered on a calendar day after the estimated delivery date. Delivery time runs from purchase to customer delivery and counts delivered orders only.</li>
+      <li><b>Reviews</b>: where an order has several reviews, the latest answered one is used.</li>
+      <li>Months are purchase months. Sep–Dec 2016 and Sep–Oct 2018 hold very few orders, so they are not used for growth.</li>
+      <li>Source: Olist Brazilian E-Commerce Public Dataset (Kaggle, CC BY-NC-SA 4.0), about 100k orders from 2016 to 2018. Customer and seller ids are replaced by numbers.</li>
+    </ul>
+  </details>
+</div>
+<script src="core.js"></script>
+<script src="pages.js"></script>

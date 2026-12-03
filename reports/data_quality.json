@@ -1,0 +1,348 @@
+{
+  "before": {
+    "customers": {
+      "rows": 99441,
+      "columns": 5,
+      "dtypes": {
+        "customer_id": "object",
+        "customer_unique_id": "object",
+        "customer_zip_code_prefix": "object",
+        "customer_city": "object",
+        "customer_state": "object"
+      },
+      "nulls": {},
+      "duplicate_rows": 0
+    },
+    "geolocation": {
+      "rows": 1000163,
+      "columns": 5,
+      "dtypes": {
+        "geolocation_zip_code_prefix": "object",
+        "geolocation_lat": "float64",
+        "geolocation_lng": "float64",
+        "geolocation_city": "object",
+        "geolocation_state": "object"
+      },
+      "nulls": {},
+      "duplicate_rows": 261831
+    },
+    "items": {
+      "rows": 112650,
+      "columns": 7,
+      "dtypes": {
+        "order_id": "object",
+        "order_item_id": "int64",
+        "product_id": "object",
+        "seller_id": "object",
+        "shipping_limit_date": "object",
+        "price": "float64",
+        "freight_value": "float64"
+      },
+      "nulls": {},
+      "duplicate_rows": 0
+    },
+    "payments": {
+      "rows": 103886,
+      "columns": 5,
+      "dtypes": {
+        "order_id": "object",
+        "payment_sequential": "int64",
+        "payment_type": "object",
+        "payment_installments": "int64",
+        "payment_value": "float64"
+      },
+      "nulls": {},
+      "duplicate_rows": 0
+    },
+    "reviews": {
+      "rows": 99224,
+      "columns": 7,
+      "dtypes": {
+        "review_id": "object",
+        "order_id": "object",
+        "review_score": "int64",
+        "review_comment_title": "object",
+        "review_comment_message": "object",
+        "review_creation_date": "object",
+        "review_answer_timestamp": "object"
+      },
+      "nulls": {
+        "review_comment_title": 87656,
+        "review_comment_message": 58247
+      },
+      "duplicate_rows": 0
+    },
+    "orders": {
+      "rows": 99441,
+      "columns": 8,
+      "dtypes": {
+        "order_id": "object",
+        "customer_id": "object",
+        "order_status": "object",
+        "order_purchase_timestamp": "object",
+        "order_approved_at": "object",
+        "order_delivered_carrier_date": "object",
+        "order_delivered_customer_date": "object",
+        "order_estimated_delivery_date": "object"
+      },
+      "nulls": {
+        "order_approved_at": 160,
+        "order_delivered_carrier_date": 1783,
+        "order_delivered_customer_date": 2965
+      },
+      "duplicate_rows": 0
+    },
+    "products": {
+      "rows": 32951,
+      "columns": 9,
+      "dtypes": {
+        "product_id": "object",
+        "product_category_name": "object",
+        "product_name_lenght": "float64",
+        "product_description_lenght": "float64",
+        "product_photos_qty": "float64",
+        "product_weight_g": "float64",
+        "product_length_cm": "float64",
+        "product_height_cm": "float64",
+        "product_width_cm": "float64"
+      },
+      "nulls": {
+        "product_category_name": 610,
+        "product_name_lenght": 610,
+        "product_description_lenght": 610,
+        "product_photos_qty": 610,
+        "product_weight_g": 2,
+        "product_length_cm": 2,
+        "product_height_cm": 2,
+        "product_width_cm": 2
+      },
+      "duplicate_rows": 0
+    },
+    "sellers": {
+      "rows": 3095,
+      "columns": 4,
+      "dtypes": {
+        "seller_id": "object",
+        "seller_zip_code_prefix": "object",
+        "seller_city": "object",
+        "seller_state": "object"
+      },
+      "nulls": {},
+      "duplicate_rows": 0
+    },
+    "translation": {
+      "rows": 71,
+      "columns": 2,
+      "dtypes": {
+        "product_category_name": "object",
+        "product_category_name_english": "object"
+      },
+      "nulls": {},
+      "duplicate_rows": 0
+    }
+  },
+  "issues": {
+    "orders_status_counts": {
+      "delivered": 96478,
+      "shipped": 1107,
+      "canceled": 625,
+      "unavailable": 609,
+      "invoiced": 314,
+      "processing": 301,
+      "created": 5,
+      "approved": 2
+    },
+    "delivered_without_delivery_date": 8,
+    "delivery_date_on_non_delivered_status": 6,
+    "delivered_before_purchase": 0,
+    "carrier_before_purchase": 166,
+    "approved_before_purchase": 0,
+    "delivery_days_over_60": 306,
+    "geolocation_duplicate_rows": 261831,
+    "geolocation_out_of_brazil_bbox": 42,
+    "customer_zip_without_geo": 279,
+    "products_without_category": 610,
+    "categories_missing_translation": [
+      "pc_gamer",
+      "portateis_cozinha_e_preparadores_de_alimentos"
+    ],
+    "items_zero_or_negative_price": 0,
+    "items_orphan_order": 0,
+    "items_orphan_product": 0,
+    "items_orphan_seller": 0,
+    "orders_without_items": 775,
+    "orders_without_items_by_status": {
+      "unavailable": 603,
+      "canceled": 164,
+      "created": 5,
+      "invoiced": 2,
+      "shipped": 1
+    },
+    "payments_zero_installments": 2,
+    "payments_not_defined_type": 3,
+    "payments_zero_value": 9,
+    "orders_without_payment": 1,
+    "orders_payment_vs_items_diff_gt_1brl": 249,
+    "review_id_duplicated": 814,
+    "orders_with_multiple_reviews": 547,
+    "orders_without_review": 768
+  },
+  "after": {
+    "fact_orders": {
+      "rows": 99441,
+      "columns": 22,
+      "dtypes": {
+        "order_id": "object",
+        "customer_id": "object",
+        "order_status": "object",
+        "order_purchase_timestamp": "datetime64[ns]",
+        "order_approved_at": "datetime64[ns]",
+        "order_delivered_carrier_date": "datetime64[ns]",
+        "order_delivered_customer_date": "datetime64[ns]",
+        "order_estimated_delivery_date": "datetime64[ns]",
+        "is_delivered": "bool",
+        "delivery_days": "float64",
+        "delay_days": "float64",
+        "is_late": "float64",
+        "purchase_month": "object",
+        "purchase_date": "datetime64[ns]",
+        "customer_unique_id": "object",
+        "customer_state": "object",
+        "review_score": "float64",
+        "items": "float64",
+        "product_value": "float64",
+        "freight_value": "float64",
+        "payment_value": "float64",
+        "order_revenue": "float64"
+      },
+      "nulls": {
+        "order_approved_at": 160,
+        "order_delivered_carrier_date": 1783,
+        "order_delivered_customer_date": 2965,
+        "delivery_days": 2971,
+        "delay_days": 2971,
+        "is_late": 2971,
+        "review_score": 768,
+        "payment_value": 1
+      },
+      "duplicate_rows": 0
+    },
+    "fact_order_items": {
+      "rows": 112650,
+      "columns": 8,
+      "dtypes": {
+        "order_id": "object",
+        "order_item_id": "int64",
+        "product_id": "object",
+        "seller_id": "object",
+        "shipping_limit_date": "datetime64[ns]",
+        "price": "float64",
+        "freight_value": "float64",
+        "category": "object"
+      },
+      "nulls": {},
+      "duplicate_rows": 0
+    },
+    "fact_payments": {
+      "rows": 103886,
+      "columns": 5,
+      "dtypes": {
+        "order_id": "object",
+        "payment_sequential": "int64",
+        "payment_type": "object",
+        "payment_installments": "int64",
+        "payment_value": "float64"
+      },
+      "nulls": {},
+      "duplicate_rows": 0
+    },
+    "fact_reviews": {
+      "rows": 99224,
+      "columns": 5,
+      "dtypes": {
+        "review_id": "object",
+        "order_id": "object",
+        "review_score": "int64",
+        "review_creation_date": "datetime64[ns]",
+        "review_answer_timestamp": "datetime64[ns]"
+      },
+      "nulls": {},
+      "duplicate_rows": 0
+    },
+    "dim_customers": {
+      "rows": 99441,
+      "columns": 5,
+      "dtypes": {
+        "customer_id": "object",
+        "customer_unique_id": "object",
+        "customer_zip_code_prefix": "object",
+        "customer_city": "object",
+        "customer_state": "object"
+      },
+      "nulls": {},
+      "duplicate_rows": 0
+    },
+    "dim_products": {
+      "rows": 32951,
+      "columns": 10,
+      "dtypes": {
+        "product_id": "object",
+        "product_name_length": "float64",
+        "product_description_length": "float64",
+        "product_photos_qty": "float64",
+        "product_weight_g": "float64",
+        "product_length_cm": "float64",
+        "product_height_cm": "float64",
+        "product_width_cm": "float64",
+        "category": "object",
+        "product_category_name": "object"
+      },
+      "nulls": {
+        "product_name_length": 610,
+        "product_description_length": 610,
+        "product_photos_qty": 610,
+        "product_weight_g": 2,
+        "product_length_cm": 2,
+        "product_height_cm": 2,
+        "product_width_cm": 2,
+        "product_category_name": 610
+      },
+      "duplicate_rows": 0
+    },
+    "dim_sellers": {
+      "rows": 3095,
+      "columns": 4,
+      "dtypes": {
+        "seller_id": "object",
+        "seller_zip_code_prefix": "object",
+        "seller_city": "object",
+        "seller_state": "object"
+      },
+      "nulls": {},
+      "duplicate_rows": 0
+    },
+    "dim_geography": {
+      "rows": 19010,
+      "columns": 5,
+      "dtypes": {
+        "zip_code_prefix": "object",
+        "lat": "float64",
+        "lng": "float64",
+        "city": "object",
+        "state": "object"
+      },
+      "nulls": {},
+      "duplicate_rows": 0
+    },
+    "dim_category": {
+      "rows": 73,
+      "columns": 2,
+      "dtypes": {
+        "category_pt": "object",
+        "category_en": "object"
+      },
+      "nulls": {},
+      "duplicate_rows": 0
+    }
+  }
+}

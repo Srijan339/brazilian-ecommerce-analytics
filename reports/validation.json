@@ -1,0 +1,40 @@
+{
+  "after_checks": {
+    "fact_orders_pk_unique": true,
+    "fact_order_items_pk_unique": true,
+    "fact_payments_pk_unique": true,
+    "dim_customers_pk_unique": true,
+    "dim_products_pk_unique": true,
+    "dim_sellers_pk_unique": true,
+    "dim_geography_pk_unique": true,
+    "items_fk_orphans": 0,
+    "orders_fk_customer_orphans": 0,
+    "fact_orders_rows_equal_raw": true,
+    "item_revenue_preserved": true,
+    "products_unknown_category": 610
+  },
+  "reference_delivered_all_months": {
+    "revenue_price_plus_freight": 15419773.75,
+    "product_value": 13221498.11,
+    "freight_value": 2198275.64,
+    "orders": 96478,
+    "customers_unique": 93358,
+    "aov": 159.83,
+    "payment_value": 15422461.77,
+    "avg_delivery_days": 12.56,
+    "late_rate": 0.0677,
+    "avg_review": 4.156,
+    "repeat_customer_rate": 0.03
+  },
+  "reference_all_statuses": {
+    "orders": 99441,
+    "customers_unique": 96096,
+    "items": 112650,
+    "payment_value": 16008872.12,
+    "product_value": 13591643.7
+  },
+  "extract_sizes": {
+    "orders.csv": 99441,
+    "items.csv": 112650
+  }
+}
