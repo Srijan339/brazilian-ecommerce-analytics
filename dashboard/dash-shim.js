@@ -51,6 +51,7 @@
     resetParams: () => { params = Object.assign({}, window.OL.DEFAULTS); sessionStorage.removeItem('ol-params'); schedule(); },
     setLink: (id) => { history.replaceState(null, '', '#' + id); },
     refresh: () => {},
+    flush: () => { queued = false; render(); }, // synchronous redraw (print)
     colors: ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)'],
   };
 
@@ -69,7 +70,9 @@
       tpl.content.querySelectorAll('script').forEach((s) => s.remove());
       root.replaceChildren(tpl.content); root.classList.remove('dash-skeleton'); root.removeAttribute('aria-busy');
       for (const src of scripts) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.body.append(s); });
-      new MutationObserver(schedule).observe(root, { attributes: true, attributeFilter: ['hidden'], subtree: true });
+      // redraw when a tab page is shown or hidden (not when a tooltip toggles its own hidden flag)
+    new MutationObserver((ms) => { if (ms.some((m) => m.target.classList && m.target.classList.contains('ol-page'))) schedule(); })
+      .observe(root, { attributes: true, attributeFilter: ['hidden'], subtree: true });
       addEventListener('resize', schedule);
       schedule();
     } catch (e) {

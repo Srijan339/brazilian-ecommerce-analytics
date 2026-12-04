@@ -109,6 +109,7 @@
     resetParams: () => { params = Object.assign({}, window.OL.DEFAULTS); try { sessionStorage.removeItem('ol-params'); } catch (e) { /* */ } schedule(); },
     setLink: (id) => { history.replaceState(null, '', '#' + id); },
     refresh: () => {},
+    flush: () => { queued = false; render(); }, // synchronous redraw (print)
     colors: ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)'],
   };
 
@@ -123,7 +124,9 @@
   // The page markup is already in index.html; this script runs at the end of <body>.
   const start = () => {
     const root = document.querySelector('.ol');
-    new MutationObserver(schedule).observe(root, { attributes: true, attributeFilter: ['hidden'], subtree: true });
+    // redraw when a tab page is shown or hidden (not when a tooltip toggles its own hidden flag)
+    new MutationObserver((ms) => { if (ms.some((m) => m.target.classList && m.target.classList.contains('ol-page'))) schedule(); })
+      .observe(root, { attributes: true, attributeFilter: ['hidden'], subtree: true });
     let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(schedule, 120); });
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(schedule);
     // #tab links open that tab; don't let the browser jump to the section anchor under the sticky header.

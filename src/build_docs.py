@@ -20,46 +20,6 @@ ROOT = Path(__file__).resolve().parents[1]
 DASH, WEB, OUT = ROOT / "dashboard", ROOT / "src" / "web", ROOT / "docs"
 REPO_URL = "https://github.com/Srijan339/brazilian-ecommerce-analytics"
 
-# Section titles: casual microcopy, at most one emoji per heading, none in numbers.
-TITLES = {
-    "Monthly GMV": "Where the money's at 💸",
-    "Order status distribution": "Did it actually ship? 📦",
-    "GMV by category": "Top-selling categories 🏆",
-    "GMV by month": "GMV, month by month",
-    "Month-over-month GMV growth": "Glow-up or slow-down? 📈",
-    "Average order value over time": "Basket size over time 🛒",
-    "Payment value by method": "How people pay 💳",
-    "Credit-card instalments": "Buy now, pay in instalments",
-    "When people shop: weekday × hour": "When the carts fill up 🕐",
-    "Brazil map by customer state": "Brazil, state by state 🗺️",
-    "Customers by state": "Where the customers live",
-    "GMV by customer state": "States that spend the most 💰",
-    "Customer order frequency": "One and done? 🔁",
-    "Customer value segments": "Big spenders vs small baskets",
-    "Customer cohort retention": "Customer cohort retention",
-    "Top categories by GMV": "Category leaderboard 🥇",
-    "Product demand: items sold": "Flying off the shelves 🚀",
-    "Category performance and contribution": "The full category breakdown 📊",
-    "Top 10 sellers": "Top 10 sellers 👑",
-    "GMV by seller state": "Where the goods ship from 🚚",
-    "Estimated versus actual delivery time": "Promised vs actual delivery ⏱️",
-    "Delivery time distribution": "How long the wait is 📬",
-    "Delivery against the estimate": "Early, on time or late? 🎯",
-    "Late delivery rate by state": "Late-delivery hotspots 🔥",
-    "Slowest states": "Slowest states to deliver 🐢",
-    "Average review vs delivery delay": "Late deliveries = sad reviews 📉",
-    "Review score distribution": "How the stars stack up ⭐",
-    "Reviews versus delivery performance": "On time = happy customers 😊",
-    "Lowest-rated categories": "Needs work 👎",
-    "Highest-rated categories": "Fan favourites 💜",
-    "Average review by month": "Vibes over time ✨",
-}
-TABS = {
-    ">Executive overview<": ">Overview<",
-    ">Delivery &amp; operations<": ">Delivery<",
-    ">Customer satisfaction<": ">Reviews<",
-}
-
 GH_ICON = ('<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 '
            '0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 '
            '1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 '
@@ -127,25 +87,7 @@ def page_markup():
 
     head = re.search(r'<div class="ol-headrow">.*?</button></div>', body).group(0)
     body = body.replace(head, '<p class="gz-eyebrow"><i></i>Olist marketplace · Brazil · 2016–2018</p>\n'
-                              '    <h1 class="ol-title">Brazil\'s online shopping, <em>by the numbers</em></h1>')
-    take = [("In the selected period customers placed <b", "You're looking at <b"),
-            ("</b> orders worth <b", "</b> orders and <b"),
-            ("</b> in GMV. <b", "</b> in GMV. <b"),
-            ("</b> of delivered orders arrived late, and late orders averaged <b", "</b> of deliveries showed up late, and those orders averaged <b"),
-            ("</b> for on-time ones.</p>", "</b> when on time. Timing matters.</p>")]
-    for a, b in take:
-        assert body.count(a) == 1, a
-        body = body.replace(a, b)
-    body = body.replace("</b> stars against <b", "</b> stars vs <b", 1)
-
-    def retitle(m):
-        t = m.group(1)
-        assert t in TITLES, f"no microcopy for {t!r}"
-        return f"<h2>{TITLES[t]}</h2>"
-    body = re.sub(r"<h2>(.*?)</h2>", retitle, body)
-    for a, b in TABS.items():
-        assert body.count(a) == 1, a
-        body = body.replace(a, b)
+                              '    <h1 class="ol-title">Marketplace performance <em>dashboard</em></h1>')
     return "    " + body.strip() + "\n"
 
 

@@ -170,3 +170,78 @@ Tested 2026-12-04 by serving `docs/`. Browsers actually run: headless Edge via `
 | P3-8 | Console errors (load, filter, empty state) | None | None | ✅ Pass | browser | — |
 | P3-9 | 768 px tablet, keyboard-only, print | — | Not run in this phase | ⚪ Not tested | — | Phase 4/5 |
 | P3-10 | Claude artifact | — | Frozen by decision | ⚪ Not tested | — | Sync decided at the end |
+
+## 5.13 Phase 4: content refinements, UX and accessibility
+
+Tested 2026-12-04 by serving `docs/` (and `dashboard/` for a smoke test). Browser actually run: headless Edge (Chromium) driven over the DevTools protocol, with real key events (`Input.dispatchKeyEvent`), `prefers-reduced-motion` emulation and `Page.printToPDF`. No non-Chromium browser and no screen reader were run.
+
+**Content refinements**
+
+| Change | Values (default view) | Source keys |
+|---|---|---|
+| Late-delivery card: volume and rate | SP + RJ hold 50.7% of late orders (27.9% + 22.9%); AL worst rate 21.4% (397 orders, 1.3% of late orders) | V `overview_findings.top2_late_states_share`, `top_late_state_share`, `second_late_state_share`, `worst_late_state_*` |
+| Seller card replaces the concentration card (Association) | 52 of 627 ranked sellers late ≥ 2× average → 11.0% of late seller-orders; 3.81★ vs 4.14★ | V `overview_findings.sellers_late_2x*`, `ranked_other_review` |
+| Seller review averages now pooled over reviewed seller-orders (was: per-seller means weighted by orders), so the dashboard can recompute them under filters | 3.805 → 3.806 and 4.144 → 4.145; displayed 3.81★ / 4.14★ unchanged | E `sellers.sellers_late_2x_review`, `ranked_other_review` |
+| Sensitivity: ranking on single-seller orders only | 54 sellers flagged; 51 of the 52 remain | E `sellers.sens_single_seller_late_2x`, `sens_single_seller_late_2x_kept` |
+| Concentration kept on Products & sellers | KPI card "Top 10% earn 66.3% of GMV" | E `sellers.top10pct_share` |
+| CSV headers | `revenue` → "GMV (item price + freight)", `revenue_share` → "GMV share", `rev_per_customer` → "GMV per customer", `product` → "Item price total", `freight` → "Freight total", and `share`/`cum_share` next to GMV → "GMV share"/"Cumulative GMV share". Data keys unchanged | `dashboard/extras.js` `OL.toCSV` |
+
+**Titles (Pages site, old → new).** The casual titles and the header rewrite in `src/build_docs.py` (`TITLES`, `TABS`, takeaway rewrites) were removed; the site now uses the titles in `dashboard/page.html`. Header: "Brazil's online shopping, by the numbers" → "Marketplace performance dashboard". Tabs: Overview · Sales · Customers · Products & sellers · Delivery · Reviews.
+
+| Old (Pages) | New |
+|---|---|
+| Where the money's at 💸 | Monthly GMV trend |
+| Did it actually ship? 📦 | Orders by status |
+| Top-selling categories 🏆 | Top categories by GMV |
+| Glow-up or slow-down? 📈 | Month-over-month GMV growth |
+| Basket size over time 🛒 | Average order value by month |
+| How people pay 💳 | Payment value by method |
+| Buy now, pay in instalments | Credit-card orders by instalments |
+| When the carts fill up 🕐 | Orders by weekday and hour |
+| Brazil, state by state 🗺️ | Customer state map |
+| States that spend the most 💰 | GMV by customer state |
+| One and done? 🔁 | Customers by number of orders |
+| Big spenders vs small baskets | Customers by spend band |
+| Flying off the shelves 🚀 | Items sold by category |
+| The full category breakdown 📊 | Category performance table |
+| Top 10 sellers 👑 | Top 10 sellers by GMV |
+| Where the goods ship from 🚚 | GMV by seller state |
+| Promised vs actual delivery ⏱️ | Actual vs estimated delivery time by month |
+| How long the wait is 📬 | Delivery time distribution |
+| Early, on time or late? 🎯 | Delivery timing vs estimate |
+| Late-delivery hotspots 🔥 | Late delivery rate by customer state |
+| Slowest states to deliver 🐢 | Slowest states by average delivery days |
+| Late deliveries = sad reviews 📉 | Average review by days early or late |
+| How the stars stack up ⭐ | Review score distribution |
+| Needs work 👎 | Lowest-rated categories |
+| Fan favourites 💜 | Highest-rated categories |
+| Vibes over time ✨ | Average review by month |
+
+**Removed duplicates:** GMV by month (Sales; same data as Monthly GMV trend), Top categories by GMV (Products; same as Overview), Customers by state tile map (Customers; same as the choropleth), Reviews versus delivery performance (Reviews; bucketed version of the review-vs-delay chart on Delivery). GMV by customer state is kept. Only symbols left in the built site: ☀ ☾ (theme toggle) and ★ (ratings).
+
+**Hero contrast (WCAG AA, 4.5:1 for text).** The headline card and the first KPI card on each page use the same gradient in both themes (the light theme does not override it), so the ratios are the same in both. White text on each gradient stop, old → new:
+
+| Stop | Old | New | New, under the 12% lime glow | `#D9F99D` / `#FFE4E6` (good/bad deltas) |
+|---|---:|---:|---:|---:|
+| Start (#7C3AED → #5B21B6) | 5.70 | 8.98 | 7.86 | 7.69 / 7.48 |
+| Middle (#A855F7 → #7E22CE) | 3.96 ✗ | 6.98 | 6.41 | 5.98 / 5.82 |
+| End (#F472B6 → #BE185D) | 2.65 ✗ | 6.04 | 5.70 | 5.17 / 5.03 |
+
+Hero text that was 80–85% white is now solid white, and the lime glow dropped from 50–55% to 12% opacity. Ratios computed with the WCAG relative-luminance formula from the CSS colours; the browser confirmed the computed gradient `rgb(91,33,182) → rgb(126,34,206) → rgb(190,24,93)` and white text in the light theme.
+
+| ID | Test | Expected | Actual | Status | Evidence | Open issue |
+|---|---|---|---|---|---|---|
+| P4-1 | `node src/screenshots.mjs --engine` (adds late-state shares, seller ≥2× finding, sensitivity) | All equal | 1229/1229: config 6, raw 427, extract 377, engine 419 | ✅ Pass | console | — |
+| P4-2 | Tab order from the header (real Tab key events) | Every control reachable, visible ring | Brand → GitHub → theme → active tab → 5 filters → reset → export buttons → clickable bars → definitions → footer link; ring on every stop (lime outline; light: purple; bars: outline stroke) | ✅ Pass | harness | — |
+| P4-3 | Tabs: arrow keys | Next tab opens and keeps focus | → opens Sales, focus on the Sales tab | ✅ Pass | harness | — |
+| P4-4 | Map states, tiles, bars, table rows: Enter/Space | Filter applies; focus returns to the same item after the redraw | Map Enter → state AC, refocused, `aria-pressed=true`; tile Space → RR; table row Enter → health_beauty, refocused; filter chip Enter clears the state | ✅ Pass | harness | — |
+| P4-5 | Heatmaps (cohort, weekday × hour): one tab stop, arrows, Home/End | Focused cell outlined, tooltip shown, announced | Live region reads e.g. "Mon 00:00–00:59: Orders 315, GMV R$46,807.42"; ↓→ moves to Tue 01:00; End jumps to M12 | ✅ Pass | harness | — |
+| P4-6 | Defect found: showing a tooltip toggled its `hidden` attribute, which the runtime's observer treated as a page change and redrew every chart (focus lost, tooltip flicker on hover) | — | Observer now reacts only to `.ol-page` visibility (`src/web/runtime.js`, `dashboard/dash-shim.js`) | ✅ Fixed | harness | — |
+| P4-7 | Every chart has `aria-describedby` pointing at its caption (and the cohort filter note) | 26/26 | 26 charts, 0 missing | ✅ Pass | harness | — |
+| P4-8 | `prefers-reduced-motion: reduce` (emulated) | No animation or transition | 0 elements animated or transitioning; count-up off; `scroll-behavior: auto` | ✅ Pass | harness | — |
+| P4-9 | Print (`Page.printToPDF`, starting in dark theme on Customers) | Light, one page per tab | 7 A4 pages: 6 tabs + definitions; root `ol-light ol-printing` during print, dark theme and Customers tab restored after. Scale per tab: Overview 0.45, Sales 0.81, Customers 0.49, Products 0.54, Delivery 0.57, Reviews 0.81 | ✅ Pass | PDF + print-layout images | Overview and Customers print at about half size (small text). Only Chromium's print path tested |
+| P4-10 | 1440 / 768 / 390 px, all 6 tabs | No page overflow; tabs fit at 768 | 0 px horizontal overflow at all widths; no content wider than its panel (the category table scrolls inside its own box at 390); 768: all 6 tabs on one row; 390: tab bar scrolls sideways (as before) | ✅ Pass | screenshots | — |
+| P4-11 | Standalone `dashboard/` build (dash-shim) | Renders | All charts drawn at 768/390/1440 | ✅ Pass | harness | — |
+| P4-12 | Console errors during all of the above | None | None | ✅ Pass | harness | — |
+| P4-13 | Screen reader, Firefox/Safari, touch devices | — | Not run | ⚪ Not tested | — | Phase 5 |
+| P4-14 | Claude artifact | — | Frozen by decision | ⚪ Not tested | — | Sync decided at the end |

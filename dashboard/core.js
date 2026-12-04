@@ -164,7 +164,7 @@
       if (O.rv[i] > 0) { r.rS += O.rv[i]; r.rN++; }
     }
     return Array.from(m.values()).map((r) => ({ state: r.state, orders: r.orders, revenue: r.revenue, customers: r.cu.size,
-      aov: mean(r.revenue, r.orders), deliv_days: mean(r.dS, r.dN), late_rate: mean(r.lt, r.lN), review_avg: mean(r.rS, r.rN) }))
+      aov: mean(r.revenue, r.orders), deliv_days: mean(r.dS, r.dN), late_rate: mean(r.lt, r.lN), late_orders: r.lt, review_avg: mean(r.rS, r.rN) }))
       .sort((a, b) => b.revenue - a.revenue);
   };
 
@@ -240,6 +240,36 @@
     }
     const tot = d3.sum(m.values(), (r) => r.revenue);
     return Array.from(m.values()).sort((a, b) => b.revenue - a.revenue).slice(0, 10).map((r) => ({ ...r, share: r.revenue / tot }));
+  };
+
+  // Sellers late on at least 2x the overall late rate. Each (order, seller) pair counts the order's late
+  // flag and review once for that seller (orders with 2+ sellers count for each). Only sellers with
+  // `minOrders`+ orders that have a delivery date are ranked. Mirrors the seller block in src/analysis.py.
+  OL.sellerLate = function (S, minOrders) {
+    const { c, it } = S, I = c.I, O = c.O, pairs = new Map(); // order -> Set of sellers
+    let late = 0, ltN = 0;
+    for (const i of S.idx) if (O.lt[i] >= 0) { ltN++; late += O.lt[i]; }
+    for (const j of it) { const o = I.o[j]; if (O.lt[o] < 0) continue; let q = pairs.get(o); if (!q) pairs.set(o, (q = new Set())); q.add(I.se[j]); }
+    const overall = mean(late, ltN);
+    const rank = (singleOnly) => {
+      const m = new Map();
+      pairs.forEach((ss, o) => {
+        if (singleOnly && ss.size !== 1) return;
+        for (const se of ss) {
+          let r = m.get(se); if (!r) m.set(se, (r = { se, orders: 0, late: 0, rS: 0, rN: 0 }));
+          r.orders++; r.late += O.lt[o]; if (O.rv[o] > 0) { r.rS += O.rv[o]; r.rN++; }
+        }
+      });
+      const all = Array.from(m.values()), ranked = all.filter((r) => r.orders >= minOrders);
+      const hot = ranked.filter((r) => overall != null && r.late / r.orders >= 2 * overall);
+      return { all, ranked, hot };
+    };
+    const A = rank(false), B = rank(true), hotIds = new Set(A.hot.map((r) => r.se));
+    const cold = A.ranked.filter((r) => !hotIds.has(r.se)), sum = (a, k) => a.reduce((t, r) => t + r[k], 0);
+    return [{ overall_late: overall, ranked: A.ranked.length, flagged: A.hot.length,
+      share_of_late: mean(sum(A.hot, 'late'), sum(A.all, 'late')),
+      review_flagged: mean(sum(A.hot, 'rS'), sum(A.hot, 'rN')), review_other: mean(sum(cold, 'rS'), sum(cold, 'rN')),
+      flagged_single_seller_orders: B.hot.length, kept_single_seller_orders: B.hot.filter((r) => hotIds.has(r.se)).length }];
   };
 
   OL.sellerStates = function (S) {
@@ -360,7 +390,9 @@
           const b = document.createElement('b'); b.textContent = v; r.append(a, b); t.append(r);
         }
         t.hidden = false;
-        const [x, y] = d3.pointer(ev, el), w = t.offsetWidth, W = el.clientWidth;
+        // ev is a pointer event, or an element (keyboard focus): then the tip sits above that element
+        const at = (n) => { const r = n.getBoundingClientRect(), e = el.getBoundingClientRect(); return [r.left - e.left + r.width / 2, r.top - e.top]; };
+        const [x, y] = ev instanceof Element ? at(ev) : d3.pointer(ev, el), w = t.offsetWidth, W = el.clientWidth;
         let L = x + 14; if (L + w > W) L = Math.max(0, x - w - 14);
         t.style.left = L + 'px'; t.style.top = Math.max(0, y - t.offsetHeight - 10) + 'px';
       },
@@ -375,9 +407,60 @@
   function base(el, H, aria) {
     el.replaceChildren();
     const W = Math.max(260, el.clientWidth);
-    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', aria);
+    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img').attr('aria-label', aria);
+    OL.describe(el, svg);
     return { W, svg, t: tip(el) };
   }
+  // Link a chart to its panel's caption (and note) as its text description.
+  OL.describe = function (el, svg) {
+    const p = el.closest('.ol-panel'); if (!p) return;
+    const ids = Array.from(p.querySelectorAll('.ol-cap, .ol-note'), (c, i) => (c.id ||= `${p.id}-desc${i || ''}`));
+    if (ids.length) svg.attr('aria-describedby', ids.join(' '));
+  };
+
+  // ---------- keyboard access ----------
+  // Clickable marks (bars, tiles, map states): each is a tab stop; Enter or Space acts like a click and
+  // focus returns to the same mark after the redraw. Focus shows the same tooltip as hover.
+  const REFOCUS = new WeakMap();
+  OL.kbd = function (sel, el, t, o) {
+    const svg = sel.node() && sel.node().ownerSVGElement;
+    if (svg) svg.setAttribute('role', 'group'); // an img role would hide the buttons inside from assistive tech
+    sel.attr('tabindex', 0).attr('role', 'button').attr('aria-label', o.label)
+      .attr('aria-pressed', o.pressed ? (d) => String(!!o.pressed(d)) : null)
+      .on('focus', function (ev, d) { const [a, b] = o.tip(d); t.show(this, a, b); })
+      .on('blur', () => t.hide())
+      .on('keydown', (ev, d) => { if (ev.key !== 'Enter' && ev.key !== ' ') return; ev.preventDefault(); REFOCUS.set(el, o.key(d)); o.activate(d); });
+    const k = REFOCUS.get(el);
+    if (k != null) { REFOCUS.delete(el); const n = sel.filter((d) => o.key(d) === k).node(); if (n) n.focus({ preventScroll: true }); }
+  };
+  // Heatmaps: the whole grid is one tab stop; arrow keys move between cells, Home/End jump to the row
+  // ends. The focused cell is outlined, shows its tooltip and is announced through a live region.
+  OL.gridNav = function (el, svg, t, cells, label) {
+    if (!cells.length) return;
+    const live = document.createElement('p'); live.className = 'gz-sr'; live.setAttribute('aria-live', 'polite'); el.append(live);
+    svg.attr('tabindex', 0).attr('role', 'group').attr('aria-roledescription', 'heatmap')
+      .attr('aria-label', label + '. Use the arrow keys to move between cells.');
+    let cur = null;
+    const mark = (x) => {
+      cells.forEach((y) => y.node.classList.toggle('is-kfocus', y === x)); cur = x;
+      const [a, b] = x.tip(); t.show(x.node, a, b);
+      live.textContent = a + ': ' + b.map(([k, v]) => k + ' ' + v).join(', ');
+    };
+    const move = (dr, dc) => {
+      const c = cells.filter((x) => (dr ? Math.sign(x.r - cur.r) === dr : x.r === cur.r && Math.sign(x.c - cur.c) === dc));
+      const dist = (x) => (dr ? Math.abs(x.r - cur.r) * 1e4 + Math.abs(x.c - cur.c) : Math.abs(x.c - cur.c));
+      return c.sort((a, b) => dist(a) - dist(b))[0];
+    };
+    svg.on('focus', () => mark(cur || cells[0]))
+      .on('blur', () => { t.hide(); cells.forEach((y) => y.node.classList.remove('is-kfocus')); })
+      .on('keydown', (ev) => {
+        const row = cells.filter((x) => x.r === cur.r);
+        const n = { ArrowRight: () => move(0, 1), ArrowLeft: () => move(0, -1), ArrowDown: () => move(1, 0), ArrowUp: () => move(-1, 0),
+          Home: () => row[0], End: () => row[row.length - 1] }[ev.key];
+        if (!n || !cur) return;
+        ev.preventDefault(); const x = n(); if (x) mark(x);
+      });
+  };
   const val = (v) => v != null && !isNaN(v);
   OL.tip = tip; OL.textW = textW;
 
@@ -475,6 +558,8 @@
       .on('pointermove', (ev, r) => t.show(ev, lab(r), [[o.ylab || 'Value', o.fmt(r[o.y])], ...(o.extra ? o.extra(r) : [])]))
       .on('pointerleave', () => t.hide())
       .on('click', (ev, r) => o.onClick && o.onClick(r));
+    if (o.onClick) OL.kbd(g, el, t, { key: lab, label: (r) => `${lab(r)}: ${o.fmt(r[o.y])}. Filter the dashboard by this item.`, activate: o.onClick,
+      tip: (r) => [lab(r), [[o.ylab || 'Value', o.fmt(r[o.y])], ...(o.extra ? o.extra(r) : [])]] });
   };
 
   // Tile grid map of Brazilian states. o: {y, fmt, sel, onClick, color, aria, extra(r)}
@@ -501,5 +586,9 @@
     g.on('pointermove', (ev, [k]) => { const r = by.get(k); t.show(ev, k, r ? [[o.ylab, o.fmt(r[o.y])], ...(o.extra ? o.extra(r) : [])] : [['No orders', '']]); })
       .on('pointerleave', () => t.hide())
       .on('click', (ev, [k]) => o.onClick && by.has(k) && o.onClick(by.get(k)));
+    if (o.onClick) OL.kbd(g.filter(([k]) => by.has(k)), el, t, { key: ([k]) => k, activate: ([k]) => o.onClick(by.get(k)),
+      pressed: o.sel ? ([k]) => o.sel() === k : null,
+      label: ([k]) => `${k}: ${o.ylab} ${o.fmt(by.get(k)[o.y])}. Filter the dashboard by this state.`,
+      tip: ([k]) => { const r = by.get(k); return [k, [[o.ylab, o.fmt(r[o.y])], ...(o.extra ? o.extra(r) : [])]]; } });
   };
 })();

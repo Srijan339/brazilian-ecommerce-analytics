@@ -167,8 +167,20 @@ def main():
         "ranked_late_rate_p90": round(float(ranked.late_rate.quantile(0.9)), 4),
         "sellers_late_2x_overall": int(len(hot)),
         "sellers_late_2x_share_of_late_orders": round(float(hot.late.sum() / sl.late.sum()), 4),
-        "sellers_late_2x_review": round(float((hot.review * hot.orders).sum() / hot.orders.sum()), 3),
-        "ranked_other_review": round(float(((ranked.review * ranked.orders).sum() - (hot.review * hot.orders).sum()) / (ranked.orders.sum() - hot.orders.sum())), 3),
+        # pooled over (order, seller) pairs with a review, so the dashboard can recompute it under filters
+        "sellers_late_2x_review": round(float(so[so.seller_id.isin(hot.index)].review_score.mean()), 4),
+        "ranked_other_review": round(float(so[so.seller_id.isin(ranked.index.difference(hot.index))].review_score.mean()), 4),
+        "sellers_late_2x_late_orders": int(hot.late.sum()), "seller_late_orders": int(sl.late.sum()),
+    })
+    # Sensitivity: the same ranking with orders that have 2+ sellers left out (same 2x threshold),
+    # so no seller is charged for another seller's lateness.
+    so1 = so[so.order_id.map(nsel) == 1]
+    s1 = so1.groupby("seller_id").agg(orders=("order_id", "size"), late=("is_late", "sum"))
+    s1 = s1[s1.orders >= FINDINGS_CONFIG["min_seller_orders"]]
+    hot1 = s1[s1.late / s1.orders >= 2 * overall_late]
+    out["sellers"].update({
+        "sens_single_seller_late_2x": int(len(hot1)),
+        "sens_single_seller_late_2x_kept": int(len(hot1.index.intersection(hot.index))),
     })
 
     # E. Payments
@@ -266,6 +278,9 @@ def main():
                     "all_states": co, "state_SP": cohort_matrix(d, "SP")}
     # Overview: hero finding and findings cards, default view (validate.py recomputes these from raw)
     worst = sd[sd.n >= FINDINGS_CONFIG["min_state_orders"]].late.idxmax()
+    # where the late orders are: each state's share of all late delivered orders (all states)
+    lc = dd.groupby("customer_state").is_late.sum().sort_values(ascending=False)
+    lshare = lc / lc.sum()
     neg = r[r.review_score <= 2]
     v["overview_findings"] = {
         "review_late": round(float(r[r.is_late == 1].review_score.mean()), 3),
@@ -273,7 +288,19 @@ def main():
         "late_share_of_negative": round(float((neg.is_late == 1).sum() / len(neg)), 4),
         "worst_late_state": worst, "worst_late_state_rate": round(float(sd.loc[worst, "late"]), 4),
         "worst_late_state_orders": int(sd.loc[worst, "n"]),
+        "late_orders_total": int(lc.sum()),
+        "top_late_state": lc.index[0], "top_late_state_share": round(float(lshare.iloc[0]), 4),
+        "top_late_state_rate": round(float(sd.loc[lc.index[0], "late"]), 4),
+        "second_late_state": lc.index[1], "second_late_state_share": round(float(lshare.iloc[1]), 4),
+        "top2_late_states_share": round(float(lshare.iloc[:2].sum()), 4),
+        "worst_late_state_share": round(float(lshare[worst]), 4),
         "top10pct_seller_share": out["sellers"]["top10pct_share"],
+        "sellers_late_2x": out["sellers"]["sellers_late_2x_overall"],
+        "sellers_late_2x_share_of_late": out["sellers"]["sellers_late_2x_share_of_late_orders"],
+        "sellers_late_2x_review": out["sellers"]["sellers_late_2x_review"],
+        "ranked_other_review": out["sellers"]["ranked_other_review"],
+        "sens_single_seller_late_2x": out["sellers"]["sens_single_seller_late_2x"],
+        "sens_single_seller_late_2x_kept": out["sellers"]["sens_single_seller_late_2x_kept"],
         # customers with 2+ orders whose extra orders were all on their first purchase day
         "same_day_only_share": round(float(((cu.n > 1) & (cu.days == 1)).sum() / (cu.n > 1).sum()), 4),
     }

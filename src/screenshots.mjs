@@ -86,7 +86,9 @@ const DUMP = `(async () => {
   const pay = {}; (await wait('payments')).forEach((r) => { pay[{ 'Credit card': 'credit_card', Boleto: 'boleto', Voucher: 'voucher', 'Debit card': 'debit_card' }[r.method]] = r.value; });
   const top8 = {}; (await wait('categories')).slice(0, 8).forEach((r) => { top8[r.category] = r.revenue; });
   const fcfg = (await wait('eda_summary')).findings_config;
-  const ws = (await wait('states')).filter((r) => r.orders >= fcfg.min_state_orders && r.late_rate != null).sort((a, b) => b.late_rate - a.late_rate)[0];
+  const stAll = await wait('states'), L = (await wait('seller_late'))[0];
+  const lateTot = stAll.reduce((t, r) => t + r.late_orders, 0), byLate = stAll.slice().sort((a, b) => b.late_orders - a.late_orders);
+  const ws = stAll.filter((r) => r.orders >= fcfg.min_state_orders && r.late_rate != null).sort((a, b) => b.late_rate - a.late_rate)[0];
   dash.setParams({ state: 'SP' }); await new Promise((r) => setTimeout(r, 50)); const coSP = await wait('cohorts');
   dash.setParams({ cat: 'bed_bath_table', from: '2017-01', to: '2017-12' }); await new Promise((r) => setTimeout(r, 50));
   const s = (await wait('kpis'))[0];
@@ -97,7 +99,12 @@ const DUMP = `(async () => {
     avg_estimated_days: k.est_days, avg_delay_when_late: k.avg_delay_late, review_late: k.review_late, review_ontime: k.review_ontime,
     payment_value_by_method: pay, top8_category_revenue: top8 },
     findings: { review_late: k.review_late, review_ontime: k.review_ontime, late_share_of_negative: k.late_share_of_negative,
-      worst_late_state: ws.state, worst_late_state_rate: ws.late_rate, worst_late_state_orders: ws.orders, top10pct_seller_share: k.top_seller_share, same_day_only_share: k.same_day_only_share },
+      worst_late_state: ws.state, worst_late_state_rate: ws.late_rate, worst_late_state_orders: ws.orders, top10pct_seller_share: k.top_seller_share, same_day_only_share: k.same_day_only_share,
+      late_orders_total: lateTot, top_late_state: byLate[0].state, top_late_state_share: byLate[0].late_orders / lateTot, top_late_state_rate: byLate[0].late_rate,
+      second_late_state: byLate[1].state, second_late_state_share: byLate[1].late_orders / lateTot, top2_late_states_share: (byLate[0].late_orders + byLate[1].late_orders) / lateTot,
+      worst_late_state_share: ws.late_orders / lateTot, sellers_late_2x: L.flagged, sellers_late_2x_share_of_late: L.share_of_late,
+      sellers_late_2x_review: L.review_flagged, ranked_other_review: L.review_other,
+      sens_single_seller_late_2x: L.flagged_single_seller_orders, sens_single_seller_late_2x_kept: L.kept_single_seller_orders },
     slice: { revenue: s.revenue, orders: s.orders, customers_unique: s.customers, avg_review: s.review_avg, late_rate: s.late_rate },
     cohorts: { '': conv(coAll), SP: conv(coSP) } });
 })()`;

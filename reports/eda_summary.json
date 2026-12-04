@@ -159,8 +159,12 @@
   "ranked_late_rate_p90": 0.1263,
   "sellers_late_2x_overall": 52,
   "sellers_late_2x_share_of_late_orders": 0.1103,
-  "sellers_late_2x_review": 3.805,
-  "ranked_other_review": 4.144
+  "sellers_late_2x_review": 3.8059,
+  "ranked_other_review": 4.1446,
+  "sellers_late_2x_late_orders": 722,
+  "seller_late_orders": 6547,
+  "sens_single_seller_late_2x": 54,
+  "sens_single_seller_late_2x_kept": 51
  },
  "payments": {
   "value_share": {

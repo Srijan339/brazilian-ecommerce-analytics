@@ -2017,7 +2017,21 @@
     "worst_late_state": "AL",
     "worst_late_state_rate": 0.2141,
     "worst_late_state_orders": 397,
+    "late_orders_total": 6534,
+    "top_late_state": "SP",
+    "top_late_state_share": 0.2785,
+    "top_late_state_rate": 0.0449,
+    "second_late_state": "RJ",
+    "second_late_state_share": 0.2288,
+    "top2_late_states_share": 0.5073,
+    "worst_late_state_share": 0.013,
     "top10pct_seller_share": 0.6629,
+    "sellers_late_2x": 52,
+    "sellers_late_2x_share_of_late": 0.1103,
+    "sellers_late_2x_review": 3.8059,
+    "ranked_other_review": 4.1446,
+    "sens_single_seller_late_2x": 54,
+    "sens_single_seller_late_2x_kept": 51,
     "same_day_only_share": 0.2806
   }
 }

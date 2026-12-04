@@ -37,3 +37,12 @@
 .ol-co-row.is-grey .ol-co-v, .ol-co-row.is-grey .ol-ax { font-style: italic; }
 .ol-co-legend { flex-wrap: wrap; justify-content: flex-start; }
 .ol-co-key { flex-basis: 100%; }
+
+/* ---------- keyboard focus inside charts ---------- */
+.ol svg [tabindex]:focus { outline: none; }
+.ol svg [tabindex]:focus-visible > rect:last-of-type, .ol svg [tabindex]:focus-visible > path { stroke: var(--color-fg); stroke-width: 2.5px; }
+.ol svg .ol-tile[tabindex]:focus-visible > rect { stroke: var(--color-fg); stroke-width: 2.5px; }
+.ol svg[tabindex]:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 3px; border-radius: 6px; }
+.ol rect.is-kfocus, .ol .is-kfocus > rect { stroke: var(--color-fg); stroke-width: 2.5px; }
+.ol-rowbtn { all: unset; cursor: pointer; border-radius: 4px; }
+.ol-rowbtn:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 2px; }

@@ -73,6 +73,12 @@
         ['Avg delivery', r.deliv_days == null ? '—' : F.days(r.deliv_days)], ['Late rate', r.late_rate == null ? '—' : F.pct(r.late_rate)]] : [['No orders', '']]);
     }).on('pointerleave', () => t.hide())
       .on('click', (ev, s) => { if (by.has(s.state)) setP({ state: sel === s.state ? '' : s.state }); });
+    OL.describe(el, svg);
+    const stTip = (s) => { const r = by.get(s.state); return [s.state, [[m.label, m.fmt(r[metric])], ['Orders', F.int(r.orders)], ['GMV', F.brl2(r.revenue)],
+      ['Avg delivery', r.deliv_days == null ? '—' : F.days(r.deliv_days)], ['Late rate', r.late_rate == null ? '—' : F.pct(r.late_rate)]]]; };
+    OL.kbd(g.filter((s) => by.has(s.state)), el, t, { key: (s) => s.state, pressed: (s) => sel === s.state, tip: stTip,
+      label: (s) => `${s.state}: ${m.label} ${m.fmt(by.get(s.state)[metric])}. ${sel === s.state ? 'Clear the state filter.' : 'Filter the dashboard by this state.'}`,
+      activate: (s) => setP({ state: sel === s.state ? '' : s.state }) });
     const lg = document.createElement('div'); lg.className = 'ol-legend';
     const a = document.createElement('span'); a.textContent = m.short(ext[0]);
     const bar = document.createElement('i'); bar.style.background = `linear-gradient(90deg, color-mix(in srgb, ${col} 12%, transparent), ${col})`;
@@ -86,21 +92,25 @@
   }));
 
   // ---------- weekday × hour heatmap ----------
+  const heatTip = (r) => [`${r.day} ${String(r.hour).padStart(2, '0')}:00–${String(r.hour).padStart(2, '0')}:59`, [['Orders', F.int(r.orders)], ['GMV', F.brl2(r.revenue)]]];
   dash.draw('c-heat', (el) => {
     const rows = OL.get(el, 'dow_hour'); if (!rows) return;
     if (!rows.some((r) => r.orders > 0)) return OL.empty(el);
     el.replaceChildren();
     const W = Math.max(300, el.clientWidth), left = 38, top = 6, bottom = 22, ch = 24, H = top + ch * 7 + bottom, cw = (W - left - 4) / 24;
     const t = OL.tip(el), max = d3.max(rows, (r) => r.orders) || 1;
-    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', 'Heatmap of orders by weekday and hour');
+    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img').attr('aria-label', 'Heatmap of orders by weekday and hour');
     svg.append('g').attr('class', 'ol-ax').selectAll('text').data(DAYS).join('text').attr('x', left - 6).attr('y', (d, i) => top + i * ch + ch / 2).attr('dy', '0.32em').attr('text-anchor', 'end').text((d) => d);
     const step = cw < 18 ? 6 : 3;
     svg.append('g').attr('class', 'ol-ax').selectAll('text').data(d3.range(0, 24, step)).join('text').attr('x', (h) => left + h * cw + cw / 2).attr('y', H - 6).attr('text-anchor', 'middle').text((h) => h + 'h');
     svg.append('g').selectAll('rect').data(rows).join('rect')
       .attr('x', (r) => left + r.hour * cw + 1).attr('y', (r) => top + DAYS.indexOf(r.day) * ch + 1).attr('width', Math.max(1, cw - 2)).attr('height', ch - 2).attr('rx', 3)
       .style('fill', dash.colors[0]).style('fill-opacity', (r) => 0.06 + 0.94 * (r.orders / max))
-      .on('pointermove', (ev, r) => t.show(ev, `${r.day} ${String(r.hour).padStart(2, '0')}:00–${String(r.hour).padStart(2, '0')}:59`, [['Orders', F.int(r.orders)], ['GMV', F.brl2(r.revenue)]]))
+      .on('pointermove', (ev, r) => t.show(ev, ...heatTip(r)))
       .on('pointerleave', () => t.hide());
+    OL.describe(el, svg);
+    OL.gridNav(el, svg, t, svg.selectAll('rect').filter((r) => r && r.day).nodes().map((node) => { const r = d3.select(node).datum();
+      return { node, r: DAYS.indexOf(r.day), c: r.hour, tip: () => heatTip(r) }; }), 'Heatmap of orders by weekday and hour');
   });
 
   // ---------- review vs delivery delay ----------
@@ -114,7 +124,8 @@
     const y = d3.scaleLinear().domain([1, 5]).range([H - bottom, top]);
     const r = d3.scaleSqrt().domain([0, d3.max(rows, (d) => d.reviews)]).range([2, 9]);
     const t = OL.tip(el), bad = 'var(--cds-chart-status-critical)';
-    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', 'Average review score by days late or early');
+    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img').attr('aria-label', 'Average review score by days late or early');
+    OL.describe(el, svg);
     svg.append('g').selectAll('line').data([1, 2, 3, 4, 5]).join('line').attr('class', 'ol-gl').attr('x1', left).attr('x2', W - right).attr('y1', y).attr('y2', y);
     svg.append('g').attr('class', 'ol-ax').selectAll('text').data([1, 2, 3, 4, 5]).join('text').attr('x', left - 8).attr('y', y).attr('dy', '0.32em').attr('text-anchor', 'end').text((v) => v + '★');
     const ticks = W < 420 ? [-20, -10, 0, 10, 20] : [-20, -15, -10, -5, 0, 5, 10, 15, 20];
@@ -132,6 +143,9 @@
 
   // ---------- customer cohort retention ----------
   const cohortCfg = (j) => j && j.cohort_config;
+  dash.calc('seller_late', { inputs: ['orders', 'items', 'eda_summary'], title: 'Sellers late at 2x the average',
+    description: 'Sellers with enough orders that have a delivery date, flagged when their late rate is at least twice the overall rate; with the same ranking on single-seller orders only.',
+    fn: (orders, items, eda) => OL.sellerLate(OL.sel(orders, items, dash.params()), eda.findings_config.min_seller_orders) });
   dash.calc('cohorts', { inputs: ['orders', 'items', 'eda_summary'], title: 'Customer cohort retention',
     description: 'Customers by month of first delivered order; share with another delivered order 0–12 months later, 90/180-day repeat rates and median days to the second order. Follows the customer-state filter only.',
     fn: (orders, items, eda) => OL.cohorts(orders, items, dash.params().state, cohortCfg(eda)) });
@@ -148,7 +162,7 @@
     const cx = (k) => lab + size + (k > 0 ? gap : 0) + k * cw;               // M0 stands apart from M1..M12
     const sx = (j) => lab + size + gap * 2 + (K + 1) * cw + d3.sum(SW.slice(0, j + 1)); // right edge: 90 d, 180 d, days to 2nd
     const op = (v) => 0.08 + 0.92 * Math.min(v / CAP, 1);
-    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img')
+    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img')
       .attr('aria-label', `Cohort retention heatmap: ${rows.length} monthly cohorts, share of customers ordering again 0 to ${K} months after their first delivered order`);
     const head = svg.append('g').attr('class', 'ol-ax');
     head.append('text').attr('x', lab - 8).attr('y', 12).attr('text-anchor', 'end').text('Cohort');
@@ -164,12 +178,16 @@
       .style('fill', (d) => (d.r.greyed ? muted : col)).style('fill-opacity', (d) => op(d.v));
     if (cw >= 36) cells.append('text').attr('class', 'ol-co-v').classed('on-dark', (d) => !d.r.greyed && op(d.v) > 0.55)
       .attr('x', (d) => cx(d.k) + cw / 2).attr('y', rh / 2).attr('dy', '0.32em').attr('text-anchor', 'middle').text((d) => F.pct(d.v));
-    cells.on('pointermove', (ev, d) => t.show(ev, `${OL.mlong(d.r.cohort)} cohort · month ${d.k}`, [
+    const coTip = (d) => [`${OL.mlong(d.r.cohort)} cohort · month ${d.k}`, [
       [d.k === 0 ? 'Second order in the same month' : 'Ordered again in month ' + d.k, F.pct(d.v)],
       ['Customers', F.int(Math.round(d.v * d.r.customers)) + ' of ' + F.int(d.r.customers)],
       ...(d.k === 0 && d.v > 0 ? [['Same day as the first order only', F.pct(d.r.m0_same_day_only / d.v) + ' of them']] : []),
-      ...(d.r.greyed ? [['Note', d.r.customers < cfg.min_cohort ? 'small cohort' : 'launch period']] : [])]))
-      .on('pointerleave', () => t.hide());
+      ...(d.r.greyed ? [['Note', d.r.customers < cfg.min_cohort ? 'small cohort' : 'launch period']] : [])]];
+    cells.on('pointermove', (ev, d) => t.show(ev, ...coTip(d))).on('pointerleave', () => t.hide());
+    OL.describe(el, svg);
+    const rowIx = new Map(rows.map((r, i) => [r, i]));
+    OL.gridNav(el, svg, t, cells.nodes().map((node) => { const d = d3.select(node).datum(); return { node, r: rowIx.get(d.r), c: d.k, tip: () => coTip(d) }; }),
+      'Cohort retention heatmap');
     const side3 = (r) => [r.repeat_90d == null ? '' : F.pct(r.repeat_90d), r.repeat_180d == null ? '' : F.pct(r.repeat_180d),
       r.median_days_to_second == null ? '—' : F.d1(r.median_days_to_second).replace(/\.0$/, '')];
     g.selectAll('.ol-co-s').data((r) => side3(r).map((s, j) => ({ s, j, r }))).join('text').attr('class', 'ol-co-v ol-co-s')
@@ -202,18 +220,26 @@
         ['Implication', [t('Same-day second orders look like split checkouts, not loyalty. Retention is lower than the raw count suggests.')]],
         ['Action', [t('Track repeat buying on the different-day rule, and test a post-delivery offer aimed at the first-to-second purchase.')]],
         ['Caveat', [t("Order timestamps can't prove intent: some same-day orders may be real return visits.")]]] });
-    if (w && K.late_rate != null) cards.push({ area: 'Delivery', kind: 'Association', title: 'Late deliveries cluster in a few states',
-      rows: [['Observation', [b(w.state), t(` has the highest late rate among states with ${F.int(cfg.min_state_orders)}+ orders.`)]],
-        ['Metric', [b(F.pct(w.late_rate)), t(' late in ' + w.state + ' (' + F.int(w.orders) + ' orders) vs '), b(F.pct(K.late_rate)), t(' for the current selection.')]],
-        ['Implication', [t('Customers there are the most exposed to the review gap in the headline.')]],
-        ['Action', [t('Review carriers and the delivery estimate for the worst states first; set state-level on-time targets.')]],
-        ['Caveat', [t('Compares states, so the state filter is not applied. Distance and carrier coverage differ by state; the data has no carrier field.')]]] });
-    if (K.top_seller_share != null) cards.push({ area: 'Sellers', kind: 'Descriptive', title: 'A tenth of sellers carry most of the GMV',
-      rows: [['Observation', [t('The top 10% of the '), b(F.int(K.sellers)), t(' active sellers earn '), b(F.pct0(K.top_seller_share)), t(' of GMV.')]],
-        ['Metric', [t('Top-decile share of GMV (item price + freight) under the current filters.')]],
-        ['Implication', [t('Delivery and review performance of a small group of sellers moves the whole marketplace.')]],
-        ['Action', [t('Give the top decile account management, and track each seller\'s late rate with a minimum-order threshold (docs/04).')]],
-        ['Caveat', [t('GMV is not profit: commission and costs are not in the data.')]]] });
+    // where the late orders are: share of all late orders by state (volume) vs the worst rate (outlier)
+    const lateTot = d3.sum(st, (r) => r.late_orders), vol = st.filter((r) => r.late_orders > 0).sort((a, b) => b.late_orders - a.late_orders);
+    const v1 = vol[0], v2 = vol[1], volShare = (r) => F.pct(r.late_orders / lateTot);
+    if (w && v1 && K.late_rate != null) {
+      const top = v2 ? `${v1.state} and ${v2.state}` : v1.state, topShare = F.pct(((v1.late_orders + (v2 ? v2.late_orders : 0)) / lateTot));
+      cards.push({ area: 'Delivery', kind: 'Association', title: `Most late orders are in ${top}; ${w.state} has the worst rate`,
+        rows: [['Observation', [b(top), t(' account for '), b(topShare), t(' of all late orders' + (v2 ? ` (${volShare(v1)} and ${volShare(v2)}).` : '.'))]],
+          ['Metric', [t('Late rate: '), b(`${w.state} ${F.pct(w.late_rate)}`), t(` (highest among states with ${F.int(cfg.min_state_orders)}+ orders, ${F.int(w.orders)} orders, ${volShare(w)} of late orders); `),
+            t(`${v1.state} ${F.pct(v1.late_rate)}`), ...(v2 ? [t(`, ${v2.state} ${F.pct(v2.late_rate)}`)] : []), t('; '), b(F.pct(K.late_rate)), t(' overall.')]],
+          ['Implication', [t(`Cutting late orders at scale means fixing ${top}, where the volume is. ${w.state} is a rate outlier with few orders.`)]],
+          ['Action', [t(`Set on-time targets and review carriers for ${top} first; check separately whether the delivery estimate for ${w.state} and similar outlier states is too tight.`)]],
+          ['Caveat', [t('Compares states, so the state filter is not applied. Distance and carrier coverage differ by state; the data has no carrier field.')]]] });
+    }
+    const sl = OL.get(el, 'seller_late'), L = sl && sl[0];
+    if (L && L.flagged && L.review_flagged != null && L.review_other != null) cards.push({ area: 'Sellers', kind: 'Association', title: 'A small group of sellers drives a tenth of late orders',
+      rows: [['Observation', [b(F.int(L.flagged)), t(` of the ${F.int(L.ranked)} sellers with ${F.int(cfg.min_seller_orders)}+ orders are late at least twice as often as average (${F.pct(L.overall_late)}).`)]],
+        ['Metric', [t('They account for '), b(F.pct(L.share_of_late)), t(' of late seller-orders, and their orders are rated '), b(L.review_flagged.toFixed(2) + '★'), t(' vs '), b(L.review_other.toFixed(2) + '★'), t(' for the other ranked sellers.')]],
+        ['Implication', [t('Part of the lateness is seller-specific (slow dispatch), not only distance or carrier.')]],
+        ['Action', [t('Give these sellers a dispatch-time plan and a late-rate target, reviewed monthly with the same threshold.')]],
+        ['Caveat', [t(`Association: these sellers also differ in region and category. Orders with 2+ sellers count for each seller; on single-seller orders only, ${F.int(L.kept_single_seller_orders)} of the ${F.int(L.flagged)} still qualify.`)]]] });
     if (!cards.length) return OL.empty(el);
     el.replaceChildren(...cards.map((c) => {
       const a = document.createElement('article'); a.className = 'ol-find';
@@ -238,9 +264,13 @@
     if (typeof v !== 'number' && /^[=+\-@]/.test(s)) s = "'" + s;
     return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
   };
+  // User-facing headers: money columns are GMV, not revenue. Internal keys stay as they are.
+  const HEAD = { revenue: 'GMV (item price + freight)', revenue_share: 'GMV share', rev_per_customer: 'GMV per customer',
+    product: 'Item price total', freight: 'Freight total' };
+  const head = (k, row) => HEAD[k] || ('revenue' in row && k === 'share' ? 'GMV share' : 'revenue' in row && k === 'cum_share' ? 'Cumulative GMV share' : k);
   OL.toCSV = (rows) => {
     const cols = Object.keys(rows[0] || {}).filter((k) => !['d', 'vw', 'vh'].includes(k));
-    return [cols.join(','), ...rows.map((r) => cols.map((c) => cell(r[c])).join(','))].join('\n');
+    return [cols.map((c) => cell(head(c, rows[0]))).join(','),...rows.map((r) => cols.map((c) => cell(r[c])).join(','))].join('\n');
   };
   document.querySelectorAll('.ol-dl').forEach((b) => b.addEventListener('click', async () => {
     const d = dash.data(b.dataset.export);

@@ -97,6 +97,14 @@ def from_raw(raw):
          "top10pct_seller_share": sv.head(int(np.ceil(len(sv) * 0.1))).sum() / sv.sum()}
     n, nd = d.customer_unique_id.value_counts(), d.groupby("customer_unique_id").order_purchase_timestamp.apply(lambda x: x.dt.floor("D").nunique())
     f["same_day_only_share"] = ((n > 1) & (nd.reindex(n.index) == 1)).sum() / (n > 1).sum()
+    # where the late orders are (all states, delivered orders with a delivery date)
+    lc = dd.groupby("customer_state").late.sum().sort_values(ascending=False)
+    f.update({"late_orders_total": int(lc.sum()), "top_late_state": lc.index[0], "top_late_state_share": lc.iloc[0] / lc.sum(),
+              "second_late_state": lc.index[1], "second_late_state_share": lc.iloc[1] / lc.sum(),
+              "top2_late_states_share": lc.iloc[:2].sum() / lc.sum(), "worst_late_state_share": lc[f["worst_late_state"]] / lc.sum(),
+              "top_late_state_rate": dd[dd.customer_state == lc.index[0]].late.mean()})
+    # sellers late >= 2x the overall rate: plain loop over (order, seller) pairs
+    f.update(seller_late_loop(dd, di))
     ds = d.sort_values("order_purchase_timestamp")
     rows = zip(ds.customer_unique_id, ds.customer_state, ds.month, ds.order_purchase_timestamp.dt.floor("D"))
     return k, sl, o.order_status.value_counts().to_dict(), cohorts_loop(rows), f
@@ -188,8 +196,33 @@ def from_extract():
     return k, sl, cohorts_loop(rows)
 
 
+def seller_late_loop(dd, di, single_only=False):
+    """Each (order, seller) pair counts the order's late flag and review once for that seller."""
+    sellers = {}
+    for oid, sid in zip(di.order_id, di.seller_id):
+        sellers.setdefault(oid, set()).add(sid)
+    stats = {}   # seller -> [orders, late, review_sum, review_n]
+    for oid, late, score in zip(dd.order_id, dd.late, dd.score):
+        ss = sellers.get(oid, ())
+        if single_only and len(ss) != 1: continue
+        for sid in ss:
+            r = stats.setdefault(sid, [0, 0, 0.0, 0])
+            r[0] += 1; r[1] += late
+            if score == score: r[2] += score; r[3] += 1
+    overall = dd.late.mean()
+    ranked = {sid: r for sid, r in stats.items() if r[0] >= FCFG["min_seller_orders"]}
+    hot = {sid for sid, r in ranked.items() if r[1] / r[0] >= 2 * overall}
+    if single_only:
+        return hot
+    pool = lambda ids: sum(ranked[i][2] for i in ids) / sum(ranked[i][3] for i in ids)
+    return {"sellers_late_2x": len(hot), "sellers_late_2x_share_of_late": sum(ranked[i][1] for i in hot) / sum(r[1] for r in stats.values()),
+            "sellers_late_2x_review": pool(hot), "ranked_other_review": pool(set(ranked) - hot),
+            "sens_single_seller_late_2x": len(h1 := seller_late_loop(dd, di, True)), "sens_single_seller_late_2x_kept": len(h1 & hot)}
+
+
 DP = {"repeat_customer_rate_distinct_days": 4, "repeat_customer_rate_any_order": 4, "repeat_order_share_distinct_days": 4,
-      "repeat_order_share_any_order": 4, "late_share_of_negative": 4, "worst_late_state_rate": 4, "top10pct_seller_share": 4, "same_day_only_share": 4, "aov": 2, "avg_delivery_days": 2, "avg_estimated_days": 2, "avg_delay_when_late": 2, "late_rate": 4,
+      "repeat_order_share_any_order": 4, "late_share_of_negative": 4, "worst_late_state_rate": 4, "top10pct_seller_share": 4, "same_day_only_share": 4, "top_late_state_share": 4, "second_late_state_share": 4, "top2_late_states_share": 4,
+      "worst_late_state_share": 4, "top_late_state_rate": 4, "sellers_late_2x_share_of_late": 4, "sellers_late_2x_review": 3, "ranked_other_review": 3, "aov": 2, "avg_delivery_days": 2, "avg_estimated_days": 2, "avg_delay_when_late": 2, "late_rate": 4,
       "repeat_customer_rate": 4, "avg_review": 3, "review_late": 3, "review_ontime": 3}
 
 

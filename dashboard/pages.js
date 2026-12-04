@@ -53,8 +53,31 @@ document.querySelectorAll('.ol-tabs').forEach((nav) => nav.addEventListener('key
   if (k !== TABS.indexOf(current) && TABS[k]) { openTab(TABS[k]); nav.querySelectorAll('.is-on').forEach((b) => b.focus()); }
 }));
 openTab((location.hash || '').slice(1));
-window.addEventListener('beforeprint', () => document.querySelectorAll('.ol-page').forEach((s) => { s.hidden = false; }));
-window.addEventListener('afterprint', () => openTab(current));
+// Print: always the light theme, every tab on its own page, each tab scaled down to fit one A4 page
+// (@page in genz.css). .ol-printing lays the page out at the printable width so charts are drawn at the
+// size they print at, and so each tab's height can be measured before the print layout is made.
+const PRINT_PAGE = { w: 718, h: 1047 }; // A4 portrait minus 10 mm margins, in CSS px
+let printDark = null;
+window.addEventListener('beforeprint', () => {
+  const root = document.querySelector('.ol'); if (!root) return;
+  printDark = root.classList.contains('ol-dark');
+  root.classList.remove('ol-dark'); root.classList.add('ol-light', 'ol-printing');
+  const pages = Array.from(document.querySelectorAll('.ol-page'));
+  pages.forEach((s) => { s.hidden = false; s.style.zoom = ''; });
+  if (dash.flush) dash.flush();
+  const head = root.querySelector('.ol-head'), first = head ? head.getBoundingClientRect().height + 16 : 0;
+  pages.forEach((s, i) => {
+    const h = s.getBoundingClientRect().height + (i ? 0 : first), room = PRINT_PAGE.h * 0.92;
+    if (h > room) s.style.zoom = String(Math.max(0.4, room / h));
+  });
+});
+window.addEventListener('afterprint', () => {
+  const root = document.querySelector('.ol'); if (!root) return;
+  root.classList.remove('ol-printing');
+  if (printDark) { root.classList.remove('ol-light'); root.classList.add('ol-dark'); }
+  document.querySelectorAll('.ol-page').forEach((s) => { s.style.zoom = ''; });
+  openTab(current); if (dash.flush) dash.flush();
+});
 
 // ---------- filters ----------
 const setP = (o) => dash.setParams(o);
@@ -115,8 +138,6 @@ const charts = {
   'c-topcat': (el, d) => OL.barH(el, d, { aria: 'Top categories by GMV', max: 8, label: (r) => OL.cname(r.category), y: 'revenue', fmt: F.brl, ylab: 'GMV',
     sel: () => P().cat, onClick: catClick, extra: (r) => [['Share of GMV', F.pct(r.share)], ['Orders', F.int(r.orders)]] }),
   // Sales
-  'c-rev-month': (el, d) => OL.barV(el, d, { aria: 'Monthly GMV bars', x: 'month', xlab: (r) => OL.mlabel(r.month), y: 'revenue', yfmt: F.brl, ylab: 'GMV',
-    labels: false, color: (r) => (r.partial ? muted : C(0)), extra: (r) => [['Orders', F.int(r.orders)], ['MoM growth', r.growth == null ? '—' : F.sgn(r.growth)]] }),
   'c-growth': (el, d) => OL.barV(el, d.filter((r) => r.growth != null), { aria: 'Month-over-month GMV growth', x: 'month', xlab: (r) => OL.mlabel(r.month),
     y: 'growth', yfmt: F.pct0, vfmt: F.sgn, ylab: 'Growth', labels: false, color: (r) => (r.growth >= 0 ? ok : bad), extra: (r) => [['GMV', F.brl2(r.revenue)]] }),
   'c-aov': (el, d) => OL.line(el, d.filter((r) => !r.partial), { aria: 'Average order value by month', yfmt: F.brl, zero: false, h: 220,
@@ -126,8 +147,6 @@ const charts = {
   'c-install': (el, d) => OL.barV(el, d, { aria: 'Credit-card orders by instalments', x: 'installments', y: 'orders', yfmt: F.intS, ylab: 'Orders',
     labels: false, extra: (r) => [['Share', F.pct(r.share)], ['Avg card value', r.avg_value == null ? '—' : F.brl2(r.avg_value)]] }),
   // Customers
-  'c-map-cust': (el, d) => OL.tiles(el, d, { aria: 'Customers by state, tile map', y: 'customers', fmt: F.int, short: F.intS, ylab: 'Customers',
-    sel: () => P().state, onClick: stateClick, extra: (r) => [['GMV', F.brl2(r.revenue)], ['Avg order value', F.brl2(r.aov)]] }),
   'c-state-rev': (el, d) => OL.barH(el, d, { aria: 'GMV by customer state', label: (r) => r.state, y: 'revenue', fmt: F.brl, ylab: 'GMV',
     sel: () => P().state, onClick: stateClick, extra: (r) => [['Orders', F.int(r.orders)], ['Customers', F.int(r.customers)]] }),
   'c-freq': (el, d) => OL.barV(el, d, { aria: 'Customers by number of orders', x: 'bucket', y: 'customers', yfmt: F.intS, vfmt: F.int, ylab: 'Customers',
@@ -135,8 +154,6 @@ const charts = {
   'c-value': (el, d) => OL.barV(el, d, { aria: 'Customers by spend segment', x: 'segment', y: 'customers', yfmt: F.intS, vfmt: F.int, ylab: 'Customers',
     extra: (r) => [['Share of customers', F.pct(r.customer_share)], ['GMV', F.brl2(r.revenue)], ['Share of GMV', F.pct(r.revenue_share)]] }),
   // Products & sellers
-  'c-cat-rev': (el, d) => OL.barH(el, d, { aria: 'GMV by category', max: 12, label: (r) => OL.cname(r.category), y: 'revenue', fmt: F.brl, ylab: 'GMV',
-    sel: () => P().cat, onClick: catClick, extra: (r) => [['Share', F.pct(r.share)], ['Cumulative share', F.pct(r.cum_share)]] }),
   'c-cat-items': (el, d) => OL.barH(el, d.slice().sort((a, b) => b.items - a.items), { aria: 'Items sold by category', max: 12, label: (r) => OL.cname(r.category),
     y: 'items', fmt: F.int, ylab: 'Items sold', sel: () => P().cat, onClick: catClick, color: () => C(1), extra: (r) => [['Orders', F.int(r.orders)]] }),
   'c-sellers': (el, d) => OL.barH(el, d, { aria: 'Top sellers by GMV', label: (r) => r.seller + ' · ' + r.state, y: 'revenue', fmt: F.brl, ylab: 'GMV',
@@ -159,8 +176,6 @@ const charts = {
   // Satisfaction
   'c-rdist': (el, d) => OL.barV(el, d, { aria: 'Orders by review score', x: 'score', y: 'reviews', yfmt: F.intS, vfmt: F.pct0, vkey: 'share', ylab: 'Reviews',
     color: (r) => (r.score[0] >= '4' ? ok : r.score[0] <= '2' ? bad : muted), extra: (r) => [['Share', F.pct(r.share)]] }),
-  'c-r-delay': (el, d) => OL.barV(el, d, { aria: 'Average review by delivery timing', x: 'timing', xlab: (r) => r.timing.replace(' days', '').replace('On the estimated day', 'Same day'),
-    y: 'review_avg', yfmt: F.d1, vfmt: F.d2, ylab: 'Avg review', color: (r) => (r.late ? bad : C(0)), extra: (r) => [['Orders', F.int(r.orders)]] }),
   'c-r-low': (el, d) => OL.barH(el, d.filter((r) => r.reviews >= 100).sort((a, b) => a.review_avg - b.review_avg), { aria: 'Lowest rated categories', max: 8,
     label: (r) => OL.cname(r.category), y: 'review_avg', fmt: F.d2, ylab: 'Avg review', color: () => bad, sel: () => P().cat, onClick: catClick,
     extra: (r) => [['Reviewed orders', F.int(r.reviews)]] }),
@@ -175,6 +190,7 @@ for (const [name, fn] of Object.entries(charts)) {
 }
 
 // ---------- category table ----------
+let catFocus = null;
 dash.draw('t-cats', (tb) => {
   const d = dash.data('categories');
   if (d.status !== 'ok' || !d.data) { tb.replaceChildren(); return; }
@@ -185,7 +201,17 @@ dash.draw('t-cats', (tb) => {
     tr.onclick = () => catClick(r);
     const cells = [r.rank, OL.cname(r.category), F.brl2(r.revenue), F.pct(r.share), F.pct(r.cum_share), F.int(r.items), F.int(r.orders),
       r.review_avg == null ? '—' : F.d2(r.review_avg)];
-    cells.forEach((v, i) => { const td = document.createElement('td'); td.textContent = v; if (i !== 1) td.className = 'num'; tr.append(td); });
+    cells.forEach((v, i) => {
+      const td = document.createElement('td');
+      if (i === 1) { // keyboard: the category name is a toggle button; focus comes back to it after the redraw
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'ol-rowbtn'; b.textContent = v;
+        b.setAttribute('aria-pressed', String(sel === r.category));
+        b.onclick = (e) => { e.stopPropagation(); catFocus = r.category; catClick(r); };
+        td.append(b);
+      } else { td.textContent = v; td.className = 'num'; }
+      tr.append(td);
+    });
     return tr;
   }));
+  if (catFocus) { const b = tb.querySelector(`tr[data-key="${encodeURIComponent(catFocus)}"] .ol-rowbtn`); catFocus = null; if (b) b.focus({ preventScroll: true }); }
 });

@@ -38,7 +38,7 @@ Evidence, hypotheses and recommendations: [docs/04_insights.md](docs/04_insights
 ## Features
 
 * **Six pages**: Overview · Sales · Customers · Products & sellers · Delivery · Reviews.
-* **Executive Overview**: a headline finding (late vs on-time reviews), six KPIs and three findings cards (observation → metric → implication → action → caveat). Every number is recomputed under the current filters.
+* **Executive Overview**: a headline finding (late vs on-time reviews), six KPIs and three findings cards (observation → metric → implication → action → caveat): split checkouts, where late orders are (volume vs worst rate), and sellers late at 2× the average. Every number is recomputed under the current filters.
 * **Customer cohort retention** heatmap: monthly cohorts × months 0–12, with 90/180-day repeat rates and right-censoring handled explicitly ([docs/07](docs/07_cohort_methodology.md)).
 * **Filters**: month range, product category, customer state, order-status scope. Active filters glow and appear as removable chips.
 * **Cross-filtering**: clicking a category bar, table row, state tile or **state on the Brazil map** filters every chart on every page.
@@ -46,7 +46,10 @@ Evidence, hypotheses and recommendations: [docs/04_insights.md](docs/04_insights
 * **Weekday × hour heatmap** of purchases, and a **review score vs delivery delay** chart.
 * **Export CSV** on every chart card. It downloads exactly the data behind that chart under the current filters, and the file name records the filters.
 * **Light/dark theme toggle** (dark by default), remembered between visits. `?theme=light` in the URL also works.
-* Count-up KPI numbers, animated charts and tab underline, hover tooltips, loading skeletons and empty states. Motion is reduced for `prefers-reduced-motion`.
+* Count-up KPI numbers, animated charts and tab underline, hover tooltips, loading skeletons and empty states. All motion is switched off for `prefers-reduced-motion`.
+* **Accessible**: every control, map state, clickable bar, tile and table row is reachable by keyboard (Enter/Space to filter), heatmaps take arrow keys, every chart is described by its caption (`aria-describedby`), and the headline card meets WCAG AA contrast in both themes.
+* **Print**: always light, one A4 page per tab (scaled to fit), plus a page of definitions.
+* **CSV exports** use business headers ("GMV (item price + freight)") while the data keys stay unchanged.
 * Responsive bento layout that collapses to a single column on phones, with a sideways-scrolling filter bar.
 
 ## Tech stack
