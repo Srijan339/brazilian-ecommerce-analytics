@@ -176,4 +176,27 @@
   document.querySelectorAll('.ol-theme').forEach((b) => b.addEventListener('click', () => setTheme(mode() === 'dark' ? 'light' : 'dark')));
   let saved = null; try { saved = localStorage.getItem('ol-theme'); } catch (e) { /* storage blocked */ }
   if (saved === 'dark' || saved === 'light') setTheme(saved); else syncTheme();
+
+  // ---------- active filter pills glow; animated tab underline (class/style only) ----------
+  const DEF = { from: '2016-09', to: '2018-10', cat: '', state: '', scope: 'delivered' };
+  const FILTER_PARAM = { 'f-from': 'from', 'f-to': 'to', 'f-cat': 'cat', 'f-state': 'state' };
+  function glow() {
+    const p = P();
+    document.querySelectorAll('.ol-f select').forEach((sel) => {
+      const k = sel.classList.contains('ol-scope') ? 'scope' : FILTER_PARAM[sel.dataset.draw];
+      const f = sel.closest('.ol-f');
+      if (k && f) f.classList.toggle('is-active', (p[k] || '') !== DEF[k]);
+    });
+  }
+  function ink() {
+    document.querySelectorAll('.ol-tabs').forEach((nav) => {
+      const on = nav.querySelector('.ol-tab.is-on'); if (!on) return;
+      nav.style.setProperty('--ink-x', on.offsetLeft + 'px');
+      nav.style.setProperty('--ink-w', on.offsetWidth + 'px');
+    });
+  }
+  dash.onData(() => { glow(); ink(); });
+  document.querySelectorAll('.ol-tab').forEach((b) => b.addEventListener('click', () => setTimeout(ink, 0)));
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(ink);
+  glow(); ink();
 })();

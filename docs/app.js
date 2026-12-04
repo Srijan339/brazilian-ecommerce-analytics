@@ -66,7 +66,6 @@
         try { fn(el); } catch (e) { console.error(name, e); }
       });
     }
-    ink();
   }
   let queued = false;
   function schedule() { if (!queued) { queued = true; setTimeout(() => { queued = false; render(); }, 0); } }
@@ -97,25 +96,6 @@
     };
   }
 
-  // ---- active filters glow in the accent colour ----
-  const FILTER_PARAM = { 'f-from': 'from', 'f-to': 'to', 'f-cat': 'cat', 'f-state': 'state' };
-  function glow() {
-    document.querySelectorAll('.ol-f select').forEach((sel) => {
-      const p = sel.classList.contains('ol-scope') ? 'scope' : FILTER_PARAM[sel.dataset.draw];
-      if (p) sel.closest('.ol-f').classList.toggle('is-active', (params[p] || '') !== DEFAULTS[p]);
-    });
-  }
-
-  // ---- animated tab underline ----
-  function ink() {
-    glow();
-    document.querySelectorAll('.ol-tabs').forEach((nav) => {
-      const on = nav.querySelector('.ol-tab.is-on'); if (!on) return;
-      nav.style.setProperty('--ink-x', on.offsetLeft + 'px');
-      nav.style.setProperty('--ink-w', on.offsetWidth + 'px');
-    });
-  }
-
   window.dash = {
     data,
     calc: (id, o) => { calcs[id] = { inputs: o.inputs, fn: o.fn, key: null, ins: [] }; },
@@ -127,7 +107,7 @@
     params: () => Object.assign({}, params),
     setParams: (o) => { Object.assign(params, o); persist(); schedule(); },
     resetParams: () => { params = Object.assign({}, DEFAULTS); try { sessionStorage.removeItem('ol-params'); } catch (e) { /* */ } schedule(); },
-    setLink: (id) => { history.replaceState(null, '', '#' + id); ink(); },
+    setLink: (id) => { history.replaceState(null, '', '#' + id); },
     refresh: () => {},
     colors: ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)'],
   };
@@ -970,6 +950,29 @@ dash.draw('t-cats', (tb) => {
   document.querySelectorAll('.ol-theme').forEach((b) => b.addEventListener('click', () => setTheme(mode() === 'dark' ? 'light' : 'dark')));
   let saved = null; try { saved = localStorage.getItem('ol-theme'); } catch (e) { /* storage blocked */ }
   if (saved === 'dark' || saved === 'light') setTheme(saved); else syncTheme();
+
+  // ---------- active filter pills glow; animated tab underline (class/style only) ----------
+  const DEF = { from: '2016-09', to: '2018-10', cat: '', state: '', scope: 'delivered' };
+  const FILTER_PARAM = { 'f-from': 'from', 'f-to': 'to', 'f-cat': 'cat', 'f-state': 'state' };
+  function glow() {
+    const p = P();
+    document.querySelectorAll('.ol-f select').forEach((sel) => {
+      const k = sel.classList.contains('ol-scope') ? 'scope' : FILTER_PARAM[sel.dataset.draw];
+      const f = sel.closest('.ol-f');
+      if (k && f) f.classList.toggle('is-active', (p[k] || '') !== DEF[k]);
+    });
+  }
+  function ink() {
+    document.querySelectorAll('.ol-tabs').forEach((nav) => {
+      const on = nav.querySelector('.ol-tab.is-on'); if (!on) return;
+      nav.style.setProperty('--ink-x', on.offsetLeft + 'px');
+      nav.style.setProperty('--ink-w', on.offsetWidth + 'px');
+    });
+  }
+  dash.onData(() => { glow(); ink(); });
+  document.querySelectorAll('.ol-tab').forEach((b) => b.addEventListener('click', () => setTimeout(ink, 0)));
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(ink);
+  glow(); ink();
 })();
 
 })();

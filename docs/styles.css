@@ -28,6 +28,13 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font: 14p
 .dash-skeleton::after { content: ""; position: absolute; inset: 0; border-radius: 6px; background: var(--color-border-line); opacity: .5; }
 b.dash-skeleton, span.dash-skeleton { display: inline-block; min-width: 3em; }
 
+/* ===== shell.css ===== */
+/* GitHub Pages only: page-level rules (the Claude dashboard owns html/body there). */
+html { scroll-behavior: smooth; }
+body { margin: 0; background: #0B0B10; font: 14px/1.5 var(--font-anthropic-sans); -webkit-font-smoothing: antialiased; }
+body:has(.ol-light) { background: #F6F5FB; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
 /* ===== style.css ===== */
 .ol { font-family: var(--font-anthropic-sans); color: var(--color-fg); }
 .ol-head { margin-bottom: var(--cds-gap-md); }
@@ -137,10 +144,11 @@ b.dash-skeleton, span.dash-skeleton { display: inline-block; min-width: 3em; }
 .ol.ol-dark, .ol.ol-light { background: var(--color-bg); color: var(--color-fg); padding: var(--cds-pad-lg); border-radius: var(--cds-radius); }
 
 /* ===== genz.css ===== */
-/* ===== Gen Z theme for the GitHub Pages build (layered on style.css + extras.css) ===== */
+/* ===== Gen Z theme (layered on style.css + extras.css). Shared by the Claude dashboard (.gz.gz-art)
+   and the GitHub Pages build (.gz); page-level html/body rules for Pages live in src/web/shell.css. ===== */
 
 /* ---------- tokens ---------- */
-:root {
+.ol.gz {
   --font-anthropic-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
   --font-anthropic-serif: var(--font-display);
@@ -177,9 +185,6 @@ b.dash-skeleton, span.dash-skeleton { display: inline-block; min-width: 3em; }
 }
 
 /* ---------- page shell ---------- */
-html { scroll-behavior: smooth; }
-body { margin: 0; background: #0B0B10; font: 14px/1.5 var(--font-anthropic-sans); -webkit-font-smoothing: antialiased; }
-body:has(.ol-light) { background: #F6F5FB; }
 .ol.gz, .ol.gz.ol-dark, .ol.gz.ol-light { padding: 0; border-radius: 0; min-height: 100vh; position: relative; isolation: isolate;
   background: var(--color-bg); color: var(--color-fg); font-family: var(--font-anthropic-sans); }
 .ol.gz::before { content: ""; position: fixed; inset: -20vh -10vw auto; height: 70vh; z-index: -1; pointer-events: none;
@@ -348,7 +353,6 @@ body:has(.ol-light) { background: #F6F5FB; }
 @keyframes gz-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) {
   .gz *, .gz *::before, .gz *::after { animation: none !important; transition: none !important; }
-  html { scroll-behavior: auto; }
 }
 
 /* ---------- responsive ---------- */
@@ -377,3 +381,18 @@ body:has(.ol-light) { background: #F6F5FB; }
   .gz .ol-ph { flex-wrap: wrap; }
 }
 @media (max-width: 420px) { .gz-brand span { max-width: 44vw; } }
+
+/* ---------- inside the Claude dashboard: framed card, no Pages header ---------- */
+.ol.gz.gz-art { min-height: 0; padding: clamp(14px, 3vw, 36px); border-radius: 28px; overflow: clip; }
+.ol.gz.gz-art::before { position: absolute; inset: 0 0 auto; height: 900px; }
+.gz-art .ol-head { margin-top: 8px; }
+.gz-art .ol-headrow { align-items: flex-start; }
+.gz-art .ol-filters { top: 8px; }
+.gz-art .ol-title { max-width: none; font-size: clamp(32px, 5vw, 60px); }
+@media (max-width: 760px) {
+  .gz-art .ol-filters { margin-left: calc(-1 * clamp(14px, 3vw, 36px)); margin-right: calc(-1 * clamp(14px, 3vw, 36px)); padding: 10px clamp(14px, 3vw, 36px); }
+}
+/* gradient bars in the Claude dashboard, whose series colours have their own variable names;
+   status colours (good / late / sparse months) keep their solid meaning */
+.gz-art .ol-hrow > rect:first-of-type:not([style*="status"]):not([style*="muted"]):not([style*="color-ok"]):not([style*="color-bad"]) { fill: url(#gz-h1) !important; }
+.gz-art svg > g > rect[rx="2"]:not([style*="status"]):not([style*="muted"]):not([style*="color-ok"]):not([style*="color-bad"]) { fill: url(#gz-v1) !important; }

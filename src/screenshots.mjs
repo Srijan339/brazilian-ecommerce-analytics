@@ -12,7 +12,7 @@ const BASE = process.argv[2] || 'http://localhost:8766';
 const BROWSER = process.argv[3] || (process.platform === 'win32'
   ? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'
   : process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : 'google-chrome');
-const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', 'docs', 'screenshots');
+const OUT = process.env.SHOT_OUT || join(dirname(fileURLToPath(import.meta.url)), '..', 'docs', 'screenshots');
 const PORT = 9333;
 const SHOTS = [
   { name: 'dark-overview', url: '/?theme=dark#overview', w: 1440, h: 1700 },
@@ -64,7 +64,7 @@ async function shoot(s) {
   console.log(`${s.name}.png  ${s.w}x${s.h}${empty ? `  (${empty} empty-state charts)` : ''}`);
 }
 let failed = 0;
-for (const s of SHOTS) {
+for (const s of SHOTS.filter((x) => !process.env.SHOT_ONLY || process.env.SHOT_ONLY.split(',').includes(x.name))) {
   try { await shoot(s); } catch (e) {
     console.warn(`${s.name}: ${e.message}; retrying`);
     try { await shoot(s); } catch (e2) { console.error(`${s.name}: ${e2.message}`); failed++; }

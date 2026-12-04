@@ -2,9 +2,17 @@
 <meta name="dash-form" content="dashboard">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="extras.css">
-<div class="ol">
+<link rel="stylesheet" href="genz.css">
+<div class="ol gz gz-art ol-dark">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+    <linearGradient id="gz-h1" x1="0" x2="1" y1="0" y2="0"><stop offset="0" style="stop-color:var(--g1)"/><stop offset="1" style="stop-color:var(--g1b)"/></linearGradient>
+    <linearGradient id="gz-h2" x1="0" x2="1" y1="0" y2="0"><stop offset="0" style="stop-color:var(--g2)"/><stop offset="1" style="stop-color:var(--g2b)"/></linearGradient>
+    <linearGradient id="gz-h3" x1="0" x2="1" y1="0" y2="0"><stop offset="0" style="stop-color:var(--g3)"/><stop offset="1" style="stop-color:var(--g3b)"/></linearGradient>
+    <linearGradient id="gz-v1" x1="0" x2="0" y1="1" y2="0"><stop offset="0" style="stop-color:var(--g1)"/><stop offset="1" style="stop-color:var(--g1b)"/></linearGradient>
+    <linearGradient id="gz-v2" x1="0" x2="0" y1="1" y2="0"><stop offset="0" style="stop-color:var(--g2)"/><stop offset="1" style="stop-color:var(--g2b)"/></linearGradient>
+  </defs></svg>
   <header class="ol-head" id="top">
-    <div class="ol-headrow"><h1 class="ol-title">Brazilian E-Commerce Analytics</h1><button type="button" class="ol-theme" aria-pressed="false" aria-label="Switch between light and dark theme"><span data-mode="dark">☾ Dark mode</span><span data-mode="light">☀ Light mode</span></button></div>
+    <div class="ol-headrow"><h1 class="ol-title">Brazilian E-Commerce <em>Analytics</em></h1><button type="button" class="ol-theme" aria-pressed="false" aria-label="Switch between light and dark theme"><span data-mode="dark">☾ Dark</span><span data-mode="light">☀ Light</span></button></div>
     <p class="ol-take" id="takeaway">In the selected period customers placed <b data-draw="kv" data-source="kpis" data-field="orders" data-row="0" data-fmt="int" class="dash-skeleton">—</b> orders worth <b data-draw="kv" data-source="kpis" data-field="revenue" data-row="0" data-fmt="brl" class="dash-skeleton">—</b>. <b data-draw="kv" data-source="kpis" data-field="late_rate" data-row="0" data-fmt="pct" class="dash-skeleton">—</b> of delivered orders arrived late, and late orders averaged <b data-draw="kv" data-source="kpis" data-field="review_late" data-row="0" data-fmt="d2" class="dash-skeleton">—</b> stars against <b data-draw="kv" data-source="kpis" data-field="review_ontime" data-row="0" data-fmt="d2" class="dash-skeleton">—</b> for on-time ones.</p>
   </header>
 

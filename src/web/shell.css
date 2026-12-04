@@ -1,0 +1,5 @@
+/* GitHub Pages only: page-level rules (the Claude dashboard owns html/body there). */
+html { scroll-behavior: smooth; }
+body { margin: 0; background: #0B0B10; font: 14px/1.5 var(--font-anthropic-sans); -webkit-font-smoothing: antialiased; }
+body:has(.ol-light) { background: #F6F5FB; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
