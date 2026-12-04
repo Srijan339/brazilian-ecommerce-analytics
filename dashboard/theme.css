@@ -1,4 +1,4 @@
-/* Design tokens for the standalone build (the Claude dashboard runtime supplies these itself). */
+/* Design tokens (colours, fonts) the dashboard styles build on. */
 :root {
   --color-fg: #1a1a1a; --color-fg-muted: #5f6368; --color-bg: #f7f7f5; --color-panel: #ffffff; --color-border-line: #e3e3df;
   --color-ok: #1f8a4c; --color-warn: #b7791f; --color-bad: #c0392b;

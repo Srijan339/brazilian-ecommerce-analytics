@@ -25,6 +25,8 @@
    "Saturday": 10555
   },
   "yoy_jan_aug": 1.4336,
+  "last_full_month": "2018-08",
+  "last_full_month_growth": -0.0412,
   "hour_share": {
    "0": 0.0241,
    "1": 0.0117,
@@ -125,6 +127,8 @@
   ],
   "top10_share": 0.6238,
   "categories_for_80pct": 18,
+  "pareto_share": 0.8,
+  "items_sold": 110197,
   "items_per_order_mean": 1.142,
   "single_item_order_share": 0.9006
  },
@@ -143,7 +147,9 @@
    "RO": 234.43
   },
   "spend_p50": 107.78,
-  "spend_p90": 317.99
+  "spend_p90": 317.99,
+  "gmv_per_customer": 165.17,
+  "one_extra_point_customers": 934
  },
  "sellers": {
   "active": 2970,
@@ -184,6 +190,7 @@
   "median_days": 10.22,
   "avg_estimated_days": 23.74,
   "late_rate": 0.0677,
+  "ontime_rate": 0.9323,
   "avg_delay_when_late": 11.3,
   "avg_days_early_when_on_time": 12.81,
   "slowest_states": {
@@ -245,7 +252,9 @@
    "food_drink": 4.443,
    "books_technical": 4.427
   },
-  "late_share_of_negative": 0.3245
+  "late_share_of_negative": 0.3245,
+  "pos_rate": 0.7893,
+  "neg_rate": 0.1281
  },
  "cohort_config": {
   "max_k": 12,

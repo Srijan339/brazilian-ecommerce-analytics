@@ -40,7 +40,7 @@ Source: [Olist Brazilian E-Commerce Public Dataset](https://www.kaggle.com/datas
 | reviews | review_id | text | Review id (**not unique**: 814 duplicates) |
 | | order_id | text (FK) | Reviewed order |
 | | review_score | int 1–5 | Satisfaction score |
-| | review_comment_title / _message | text | Optional free text (88% / 59% empty) |
+| | review_comment_title / _message | text | Optional free text (87,656 / 58,247 of 99,224 empty) |
 | | review_creation_date / review_answer_timestamp | datetime | Survey sent / answered |
 | customers | customer_id | text (PK) | Per-order key |
 | | customer_unique_id | text | **The real person**; use this for customer counts |
@@ -84,7 +84,7 @@ erDiagram
 * **items ⋈ payments** on order_id is many-to-many: an order with 3 items and 2 payments becomes 6 rows, inflating both sums. Aggregate each to order level first.
 * **orders ⋈ items** repeats order-level fields (status, delivery dates, review score) once per item. Average delivery time or review score over that join is item-weighted, not order-weighted.
 * **reviews** may repeat per order; joining all reviews multiplies orders.
-* **geolocation** joins multiply rows by about 37 on average (1M rows / ≈19k prefixes).
+* **geolocation** joins multiply rows: 1,000,163 rows for 19,010 zip prefixes, dozens of rows per prefix.
 * Counting `customer_id` as customers counts orders, not people.
 
 ## 1.6 Data-quality assessment (raw)

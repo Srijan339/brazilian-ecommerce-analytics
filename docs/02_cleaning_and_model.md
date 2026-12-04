@@ -64,7 +64,7 @@ Code: [`src/pipeline.py`](../src/pipeline.py). Run `python src/pipeline.py`. It 
 
 ## 2.5 Dashboard extracts
 
-The dashboard loads two compact files built from the model (11 MB total, ids anonymised to integers):
+The dashboard loads two compact files built from the model (sizes in the README, Benchmarks; ids anonymised to integers):
 
 * `dashboard/data/orders.csv`: one row per order: month, customer number, customer state, status, product value, freight, payment by type, card instalments, delivery days, delay days, late flag and review score.
 * `dashboard/data/items.csv`: one row per item: order row number, category, price, freight, seller number and seller state.

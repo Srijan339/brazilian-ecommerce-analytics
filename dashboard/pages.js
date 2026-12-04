@@ -53,29 +53,21 @@ document.querySelectorAll('.ol-tabs').forEach((nav) => nav.addEventListener('key
   if (k !== TABS.indexOf(current) && TABS[k]) { openTab(TABS[k]); nav.querySelectorAll('.is-on').forEach((b) => b.focus()); }
 }));
 openTab((location.hash || '').slice(1));
-// Print: always the light theme, every tab on its own page, each tab scaled down to fit one A4 page
-// (@page in genz.css). .ol-printing lays the page out at the printable width so charts are drawn at the
-// size they print at, and so each tab's height can be measured before the print layout is made.
-const PRINT_PAGE = { w: 718, h: 1047 }; // A4 portrait minus 10 mm margins, in CSS px
+// Print: always the light theme, every tab starting on a new A4 page at normal text size (@page in
+// genz.css); a long tab continues on the next page. .ol-printing lays the page out at the printable
+// width so the charts are drawn at the size they print at.
 let printDark = null;
 window.addEventListener('beforeprint', () => {
   const root = document.querySelector('.ol'); if (!root) return;
   printDark = root.classList.contains('ol-dark');
   root.classList.remove('ol-dark'); root.classList.add('ol-light', 'ol-printing');
-  const pages = Array.from(document.querySelectorAll('.ol-page'));
-  pages.forEach((s) => { s.hidden = false; s.style.zoom = ''; });
+  document.querySelectorAll('.ol-page').forEach((s) => { s.hidden = false; });
   if (dash.flush) dash.flush();
-  const head = root.querySelector('.ol-head'), first = head ? head.getBoundingClientRect().height + 16 : 0;
-  pages.forEach((s, i) => {
-    const h = s.getBoundingClientRect().height + (i ? 0 : first), room = PRINT_PAGE.h * 0.92;
-    if (h > room) s.style.zoom = String(Math.max(0.4, room / h));
-  });
 });
 window.addEventListener('afterprint', () => {
   const root = document.querySelector('.ol'); if (!root) return;
   root.classList.remove('ol-printing');
   if (printDark) { root.classList.remove('ol-light'); root.classList.add('ol-dark'); }
-  document.querySelectorAll('.ol-page').forEach((s) => { s.style.zoom = ''; });
   openTab(current); if (dash.flush) dash.flush();
 });
 
@@ -109,6 +101,17 @@ dash.draw('f-chips', (el) => {
   if (p.cat) chip(OL.cname(p.cat), { cat: '' });
   if (p.state) chip('State ' + p.state, { state: '' });
   el.replaceChildren(...chips);
+});
+
+// ---------- headline card when the selection cannot support the comparison ----------
+dash.draw('hero-state', (el) => {
+  const hero = el.closest('.ol-hero'), d = dash.data('kpis'), K = d.status === 'ok' && d.data && d.data[0];
+  if (!K) return;
+  const msg = !K.orders ? ['No orders match these filters.', 'Widen the month range or clear a filter to see the late vs on-time comparison.']
+    : K.review_gap == null ? ['Not enough reviewed orders to compare.', `This selection has ${K.orders.toLocaleString('en-US')} orders, but not both late and on-time orders with a review. Widen the month range or clear a filter.`]
+    : null;
+  hero.classList.toggle('is-empty', !!msg);
+  if (msg) { const b = document.createElement('b'); b.textContent = msg[0]; el.replaceChildren(b, document.createTextNode(' ' + msg[1])); }
 });
 
 // ---------- KPI values and figures inside sentences ----------

@@ -6,8 +6,8 @@ Build the standalone GitHub Pages site in docs/ from the dashboard sources:
   docs/styles.css   theme.css + src/web/shell.css + style.css + extras.css + genz.css
   docs/data/*.json  the same extracts as dashboard/data, as columnar JSON
 
-The engine (core.js / pages.js / extras.js) is copied unchanged, so every number matches
-the Claude dashboard. Usage: python src/build_docs.py   (after pipeline.py and build_geo.py)
+The engine (core.js / pages.js / extras.js) is copied unchanged; src/screenshots.mjs --engine
+checks its numbers against the raw data. Usage: python src/build_docs.py   (after pipeline.py and build_geo.py)
 """
 import json
 import re
@@ -85,9 +85,9 @@ def page_markup():
     assert body.endswith("</div>")
     body = body[:-len("</div>")]
 
-    head = re.search(r'<div class="ol-headrow">.*?</button></div>', body).group(0)
-    body = body.replace(head, '<p class="gz-eyebrow"><i></i>Olist marketplace · Brazil · 2016–2018</p>\n'
-                              '    <h1 class="ol-title">Marketplace performance <em>dashboard</em></h1>')
+    # The Pages shell has its own theme button in the top bar: keep page.html's title, drop its button.
+    head = re.search(r'<div class="ol-headrow">(<h1.*?</h1>).*?</button></div>', body)
+    body = body.replace(head.group(0), '<p class="gz-eyebrow"><i></i>Interactive analytics dashboard · ~100k orders</p>\n    ' + head.group(1))
     return "    " + body.strip() + "\n"
 
 

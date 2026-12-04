@@ -11,6 +11,7 @@ Exits 1 on any mismatch.  Usage: python src/validate.py [--raw DIR] [--engine FI
 """
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -239,33 +240,201 @@ def compare_kpis(prefix, got, ref_section, slice_got):
         check(f"{prefix}.slice.{key}", v, sref[key], {"avg_review": 3, "late_rate": 4, "revenue": 2}.get(key))
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--raw")
-    ap.add_argument("--engine", help="JSON dumped from the dashboard in a browser (see docs/05_qa_report.md)")
-    a = ap.parse_args()
-    raw = next((p for p in ([Path(a.raw)] if a.raw else [ROOT / "data" / "raw", ROOT]) if (p / "olist_orders_dataset.csv").exists()), None)
-    if raw is None:
-        sys.exit("Raw Olist CSVs not found: pass --raw or put them in data/raw/")
-
+def compare_all(raw_res, ext_res, eng):
+    """Every comparison; reads the global REF, so a mutated copy can be swapped in."""
     check("config.validation_json_matches_eda_summary", REF["cohorts"]["config"], CFG)
-    k, sl, status, co, f = from_raw(raw)
+    k, sl, status, co, f = raw_res
     compare_kpis("raw", k, "reference_delivered_all_months", sl)
     for key, val in f.items():
         check(f"raw.findings.{key}", val, REF["overview_findings"][key], DP.get(key, 3 if isinstance(val, float) else None))
     check("raw.status_counts", status, REF["reference_status_counts_all_months"])
     check_cohorts("raw", co)
-
-    k, sl, co = from_extract()
+    k, sl, co = ext_res
     compare_kpis("extract", k, "reference_delivered_all_months", sl)
     check_cohorts("extract", co)
-
-    if a.engine:
-        e = json.loads(Path(a.engine).read_text())
-        compare_kpis("engine", e["kpis"], "reference_delivered_all_months", e["slice"])
-        for key, val in e["findings"].items():
+    if eng:
+        compare_kpis("engine", eng["kpis"], "reference_delivered_all_months", eng["slice"])
+        for key, val in eng["findings"].items():
             check(f"engine.findings.{key}", val, REF["overview_findings"][key], DP.get(key, 3 if isinstance(val, float) else None))
-        check_cohorts("engine", {key: {r["cohort"]: r for r in rows} for key, rows in e["cohorts"].items()})
+        check_cohorts("engine", {key: {r["cohort"]: r for r in rows} for key, rows in eng["cohorts"].items()})
+
+
+def _row(ref, table, cohort):
+    return next(r for r in ref["cohorts"][table]["rows"] if r["cohort"] == cohort)
+
+
+# Known errors planted one at a time in a copy of validation.json. Each must make at least one check fail.
+MUTATIONS = {
+    "orders +1": lambda r: r["reference_delivered_all_months"].__setitem__("orders", r["reference_delivered_all_months"]["orders"] + 1),
+    "GMV x 1.001": lambda r: r["reference_delivered_all_months"].__setitem__("revenue_price_plus_freight", r["reference_delivered_all_months"]["revenue_price_plus_freight"] * 1.001),
+    "late rate +0.1 pt": lambda r: r["reference_delivered_all_months"].__setitem__("late_rate", r["reference_delivered_all_months"]["late_rate"] + 0.001),
+    "repeat rate on the old any-order rule": lambda r: r["reference_delivered_all_months"].__setitem__("repeat_customer_rate_distinct_days", r["reference_delivered_all_months"]["repeat_customer_rate_any_order"]),
+    "one payment method value +R$1": lambda r: r["reference_delivered_all_months"]["payment_value_by_method"].__setitem__("boleto", r["reference_delivered_all_months"]["payment_value_by_method"]["boleto"] + 1),
+    "slice GMV +R$1": lambda r: r["reference_slice_bed_bath_table_SP_2017"].__setitem__("revenue", r["reference_slice_bed_bath_table_SP_2017"]["revenue"] + 1),
+    "status count -1": lambda r: r["reference_status_counts_all_months"].__setitem__("delivered", r["reference_status_counts_all_months"]["delivered"] - 1),
+    "cohort Jan 2017 M1 count +1": lambda r: _row(r, "all_states", "2017-01")["counts"].__setitem__(1, _row(r, "all_states", "2017-01")["counts"][1] + 1),
+    "censored cell filled in": lambda r: _row(r, "all_states", "2018-08")["counts"].__setitem__(1, 0),
+    "SP cohort greyed flag flipped": lambda r: _row(r, "state_SP", "2017-03").__setitem__("greyed", not _row(r, "state_SP", "2017-03")["greyed"]),
+    "median days to 2nd +2": lambda r: _row(r, "all_states", "2017-05").__setitem__("median_days_to_second", _row(r, "all_states", "2017-05")["median_days_to_second"] + 2),
+    "180-day repeat count +1": lambda r: _row(r, "all_states", "2017-06").__setitem__("repeat_180d", _row(r, "all_states", "2017-06")["repeat_180d"] + 1),
+    "worst late state changed": lambda r: r["overview_findings"].__setitem__("worst_late_state", "MA"),
+    "sellers late >= 2x +1": lambda r: r["overview_findings"].__setitem__("sellers_late_2x", r["overview_findings"]["sellers_late_2x"] + 1),
+    "sensitivity kept -1": lambda r: r["overview_findings"].__setitem__("sens_single_seller_late_2x_kept", r["overview_findings"]["sens_single_seller_late_2x_kept"] - 1),
+    "SP+RJ late share +0.1 pt": lambda r: r["overview_findings"].__setitem__("top2_late_states_share", r["overview_findings"]["top2_late_states_share"] + 0.001),
+    "cohort config min_cohort 300 -> 250": lambda r: r["cohorts"]["config"].__setitem__("min_cohort", 250),
+}
+
+
+def mutation_test(raw_res, ext_res, eng):
+    global REF
+    import copy
+    original, caught = REF, 0
+    results.clear(); compare_all(raw_res, ext_res, eng)
+    baseline = sum(1 for r in results if not r[0])
+    print(f"baseline: {len(results)} checks, {baseline} failing")
+    for name, plant in MUTATIONS.items():
+        REF = copy.deepcopy(original); plant(REF)
+        results.clear(); compare_all(raw_res, ext_res, eng)
+        fails = sum(1 for r in results if not r[0])
+        caught += fails > baseline
+        print(f"{'CAUGHT' if fails > baseline else 'MISSED'}  {name:<42} {fails} checks fail")
+    REF = original
+    print(f"\n{caught}/{len(MUTATIONS)} planted errors caught")
+    return 0 if caught == len(MUTATIONS) and baseline == 0 else 1
+
+
+# ------------------------------------------------ docs vs JSON: every figure must come from a report file
+DOC_FILES = ["README.md", "docs/01_data_understanding.md", "docs/02_cleaning_and_model.md", "docs/03_kpi_dictionary.md",
+             "docs/04_insights.md", "docs/06_portfolio_and_interview.md", "docs/07_cohort_methodology.md", "docs/08_limitations.md"]
+# docs/05_qa_report.md is a dated test log: its tables record what each run returned (including superseded
+# values kept on purpose), so it is not checked against the current JSON.
+DOC_SOURCES = ["eda_summary.json", "validation.json", "data_quality.json", "benchmark.json"]
+NUM = re.compile(r"(?<![\w.\-/])(R\$\s?)?(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?(\s?%|\s?[MKk]B?\b|\s?pt\b|★)?")
+
+
+def _leaves(o, skip=False):
+    if isinstance(o, dict):
+        for k, v in o.items():
+            if k == "rows" and isinstance(v, list):  # cohort matrices: checked cell by cell above, too many to trace prose against
+                continue
+            yield from _leaves(v)
+    elif isinstance(o, list):
+        for v in o:
+            yield from _leaves(v)
+    elif isinstance(o, (int, float)) and not isinstance(o, bool):
+        yield o
+    elif isinstance(o, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", o):
+        y, m, d = o.split("-"); yield int(d)
+
+
+def _forms(x):
+    """Every way a value is written in the docs (rounded to 0-3 decimals, as %, as R$, K/M)."""
+    from decimal import Decimal, ROUND_HALF_UP
+    out, x = set(), abs(x)  # signs are written as words or a unicode minus in the docs
+
+    d = Decimal(repr(x))
+    for dp in range(4):  # round half up on the decimal text, as a person would (0.2845 -> 28.5%)
+        for v, suf in ((d, ""), (d.scaleb(2), "%"), (d.scaleb(-6), "M"), (d.scaleb(-3), "K"), (d.scaleb(-9), "B")):
+            if suf == "%" and x > 2:
+                continue
+            q = v.quantize(Decimal(1).scaleb(-dp), ROUND_HALF_UP)
+            out.add(f"{q:,f}" + suf); out.add(f"{q:f}" + suf)
+    if isinstance(x, int) or float(x).is_integer():
+        out.add(f"{int(x):,}"); out.add(str(int(x)))
+    return out
+
+
+def _doc_values():
+    vals = set()
+    for f in DOC_SOURCES:
+        p = ROOT / "reports" / f
+        if p.exists():
+            for v in _leaves(json.loads(p.read_text())):
+                vals |= _forms(v)
+    return vals
+
+
+# Numbers that are not data: section numbers, list markers, dates, years, small design counts.
+def _is_structural(tok, line, start):
+    num = tok.replace("R$", "").replace(",", "").strip()
+    pre, post = line[max(0, start - 14):start], line[start + len(tok):start + len(tok) + 14]
+    if re.search(r"(§|##+\s*|\bSection\s)$", pre) or re.match(r"\s*\.\s", post) and line.lstrip().startswith(tok):
+        return True
+    if re.search(r"(\bsee|\bin|§)\s*$", pre) and re.fullmatch(r"\d+\.\d+", num):
+        return True  # cross-reference to a section, e.g. "see 7.5"
+    if re.search(r"(\bport|localhost:)\s*$", pre):
+        return True
+    if re.search(r"(≥|≤|>|<|\bover|\bunder|\btarget of)\s*$", pre):
+        return True  # a threshold or proposed target, not a measured value
+    if re.fullmatch(r"(19|20)\d\d", num):
+        return True  # a year
+    if re.search(r"\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s*$", pre) or re.match(r"\s*(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)", post):
+        return True  # part of a date
+    if re.fullmatch(r"\d", num) or (re.fullmatch(r"\d\d?", num) and not tok.endswith(("%", "★"))
+                                     and int(num) <= 12):
+        return True  # small counts: 6 pages, 3 runs, M0-M12, steps
+    return False
+
+
+def docs_check(verbose=True):
+    vals, traced, untraced = _doc_values(), 0, []
+    for rel in DOC_FILES:
+        text = (ROOT / rel).read_text(encoding="utf-8")
+        text = re.sub(r"```.*?```", lambda m: "\n" * m.group(0).count("\n"), text, flags=re.S)  # code blocks
+        for i, line in enumerate(text.splitlines(), 1):
+            clean = re.sub(r"`[^`]*`|\]\([^)]*\)|https?://\S+|<!--.*?-->|<[^>]+>", lambda m: " " * len(m.group(0)), line)
+            if "docs-check: ignore-line" in line:
+                continue
+            for m in NUM.finditer(clean):
+                tok = m.group(0).strip()
+                if _is_structural(tok, clean, m.start()):
+                    continue
+                core = (m.group(2) + (m.group(3) or "")).replace(",", "")
+                suf = (m.group(4) or "").strip()
+                if suf in ("MB", "KB", "kB"):
+                    suf = suf[0]  # decimal file sizes: 10.11 MB = 10,110,619 bytes / 10^6
+                cands = {core, f"{float(core):,.{len(m.group(3)) - 1 if m.group(3) else 0}f}"}
+                if not suf and re.match(r"\s*[–-]\s*\d+(\.\d+)?%", clean[m.end():]):
+                    suf = "%"  # start of a range such as 15–21%
+                if suf == "%":
+                    cands = {c + "%" for c in cands}
+                elif suf in ("M", "K", "k"):
+                    cands = {c + suf.upper() for c in cands}
+                elif suf == "pt":
+                    cands |= {c + "%" for c in cands}
+                if cands & vals:
+                    traced += 1
+                else:
+                    untraced.append(f"{rel}:{i}: {tok}   …{clean[max(0, m.start() - 40):m.end() + 20].strip()}…")
+    if verbose:
+        for u in untraced:
+            print("  UNTRACED " + u)
+        print(f"{traced} figures in docs traced to reports/*.json, {len(untraced)} untraced")
+    check("docs.figures_traced_to_json", len(untraced), 0)
+    return traced, untraced
+
+
+def main():
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--raw")
+    ap.add_argument("--engine", help="JSON dumped from the dashboard in a browser (see docs/05_qa_report.md)")
+    ap.add_argument("--mutation-test", action="store_true", help="plant known errors in the reference and check each is caught")
+    ap.add_argument("--docs-only", action="store_true", help="only check that every figure in README/docs comes from reports/*.json")
+    a = ap.parse_args()
+    if a.docs_only:
+        docs_check()
+        sys.exit(1 if any(not r[0] for r in results) else 0)
+    raw = next((p for p in ([Path(a.raw)] if a.raw else [ROOT / "data" / "raw", ROOT]) if (p / "olist_orders_dataset.csv").exists()), None)
+    if raw is None:
+        sys.exit("Raw Olist CSVs not found: pass --raw or put them in data/raw/")
+
+    raw_res, ext_res = from_raw(raw), from_extract()
+    eng = json.loads(Path(a.engine).read_text()) if a.engine else None
+    if a.mutation_test:
+        sys.exit(mutation_test(raw_res, ext_res, eng))
+    compare_all(raw_res, ext_res, eng)
+    docs_check(verbose=False)
 
     bad = [r for r in results if not r[0]]
     groups = {}

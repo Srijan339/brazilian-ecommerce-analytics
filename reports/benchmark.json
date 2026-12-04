@@ -1,0 +1,217 @@
+{
+  "measured_on": "2026-12-04",
+  "kind": "analytics project: nothing is trained, there is no machine-learning model",
+  "machine": {
+    "cpu": "12th Gen Intel(R) Core(TM) i7-12700H",
+    "logical_cores": 20,
+    "ram_gb": 15.7,
+    "os": "Windows 11 (10.0.26300)",
+    "python": "3.13.7",
+    "pandas": "2.2.3",
+    "node": "v24.8.0"
+  },
+  "data_scale": {
+    "raw_tables": {
+      "olist_customers_dataset.csv": 99441,
+      "olist_geolocation_dataset.csv": 1000163,
+      "olist_order_items_dataset.csv": 112650,
+      "olist_order_payments_dataset.csv": 103886,
+      "olist_order_reviews_dataset.csv": 99224,
+      "olist_orders_dataset.csv": 99441,
+      "olist_products_dataset.csv": 32951,
+      "olist_sellers_dataset.csv": 3095,
+      "product_category_name_translation.csv": 71
+    },
+    "raw_rows_total": 1550922,
+    "model_tables": {
+      "dim_category": 73,
+      "dim_customers": 99441,
+      "dim_date": 800,
+      "dim_geography": 19010,
+      "dim_products": 32951,
+      "dim_sellers": 3095,
+      "fact_order_items": 112650,
+      "fact_orders": 99441,
+      "fact_payments": 103886,
+      "fact_reviews": 99224
+    },
+    "model_rows_total": 570571,
+    "facts": {
+      "fact_order_items": 112650,
+      "fact_orders": 99441,
+      "fact_payments": 103886,
+      "fact_reviews": 99224
+    },
+    "dimensions": {
+      "dim_category": 73,
+      "dim_customers": 99441,
+      "dim_date": 800,
+      "dim_geography": 19010,
+      "dim_products": 32951,
+      "dim_sellers": 3095
+    },
+    "purchase_date_range": [
+      "2016-09-04",
+      "2018-10-17"
+    ],
+    "orders": 99441,
+    "customer_states": 27,
+    "product_categories": 74,
+    "sellers": 3095,
+    "unique_customers": 96096,
+    "products": 32951,
+    "note": "raw_tables: rows of the 9 original Kaggle CSVs; model_tables: rows of the cleaned star schema in data/processed."
+  },
+  "pipeline": {
+    "runs": 3,
+    "statistic": "median wall-clock seconds, run as separate processes in this order",
+    "steps": {
+      "pipeline.py": {
+        "runs_s": [
+          38.29,
+          36.35,
+          23.93
+        ],
+        "median_s": 36.35
+      },
+      "analysis.py": {
+        "runs_s": [
+          4.8,
+          4.48,
+          4.31
+        ],
+        "median_s": 4.48
+      },
+      "build_docs.py": {
+        "runs_s": [
+          4.7,
+          4.74,
+          4.69
+        ],
+        "median_s": 4.7
+      },
+      "validate.py": {
+        "runs_s": [
+          66.18,
+          27.55,
+          27.28
+        ],
+        "median_s": 27.55
+      }
+    },
+    "end_to_end_median_s": 73.08
+  },
+  "dashboard": {
+    "payload": {
+      "files": {
+        "index.html": {
+          "raw_bytes": 34016,
+          "gzip_bytes": 6929
+        },
+        "app.js": {
+          "raw_bytes": 91089,
+          "gzip_bytes": 26886
+        },
+        "styles.css": {
+          "raw_bytes": 42849,
+          "gzip_bytes": 9073
+        },
+        "data/brazil_states.json": {
+          "raw_bytes": 30671,
+          "gzip_bytes": 7159
+        },
+        "data/eda_summary.json": {
+          "raw_bytes": 5215,
+          "gzip_bytes": 2217
+        },
+        "data/items.json": {
+          "raw_bytes": 3042374,
+          "gzip_bytes": 904575
+        },
+        "data/orders.json": {
+          "raw_bytes": 6864405,
+          "gzip_bytes": 1370382
+        }
+      },
+      "total": {
+        "raw_bytes": 10110619,
+        "gzip_bytes": 2327221
+      },
+      "note": "Files the Pages site loads from its own origin (d3 and fonts come from CDNs and are not counted). gzip level 6, as a static host would serve it."
+    },
+    "browser": {
+      "browser": "Edg/158.0.4370.45",
+      "viewport": "1440x900",
+      "cache": "disabled",
+      "server": "python -m http.server on localhost (no compression)",
+      "loads": 5,
+      "first_chart_ms": [
+        865,
+        571,
+        597,
+        572,
+        602
+      ],
+      "loaded_ms": [
+        865,
+        579,
+        598,
+        573,
+        603
+      ],
+      "first_chart_ms_median": 597,
+      "loaded_ms_median": 598,
+      "filter_changes": 12,
+      "filter_redraw_ms": [
+        92,
+        65,
+        46,
+        55,
+        78,
+        133,
+        85,
+        63,
+        47,
+        47,
+        76,
+        115
+      ],
+      "filter_redraw_ms_median": 71
+    }
+  },
+  "validation": {
+    "checks_passed": 1230,
+    "checks_total": 1230,
+    "by_source": {
+      "config": {
+        "passed": 6,
+        "failed": 0
+      },
+      "raw": {
+        "passed": 427,
+        "failed": 0
+      },
+      "extract": {
+        "passed": 377,
+        "failed": 0
+      },
+      "engine": {
+        "passed": 419,
+        "failed": 0
+      },
+      "docs": {
+        "passed": 1,
+        "failed": 0
+      }
+    },
+    "sources": {
+      "config": "cohort settings in validation.json vs eda_summary.json",
+      "raw": "recomputed from the 9 raw Kaggle CSVs with separate pandas code and plain loops",
+      "extract": "recomputed from the JSON files the website ships (docs/data)",
+      "engine": "numbers exported from the dashboard's own JavaScript in headless Edge"
+    },
+    "mutation_tests_run": 17,
+    "mutation_tests_caught": 17,
+    "docs_figures_checked": 419
+  }
+}

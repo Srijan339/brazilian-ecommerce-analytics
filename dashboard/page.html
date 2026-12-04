@@ -1,9 +1,4 @@
-<meta name="dash-one-writer">
-<meta name="dash-form" content="dashboard">
-<link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="extras.css">
-<link rel="stylesheet" href="genz.css">
-<div class="ol gz gz-art ol-dark">
+<div class="ol gz ol-dark">
   <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
     <linearGradient id="gz-h1" x1="0" x2="1" y1="0" y2="0"><stop offset="0" style="stop-color:var(--g1)"/><stop offset="1" style="stop-color:var(--g1b)"/></linearGradient>
     <linearGradient id="gz-h2" x1="0" x2="1" y1="0" y2="0"><stop offset="0" style="stop-color:var(--g2)"/><stop offset="1" style="stop-color:var(--g2b)"/></linearGradient>
@@ -12,7 +7,7 @@
     <linearGradient id="gz-v2" x1="0" x2="0" y1="1" y2="0"><stop offset="0" style="stop-color:var(--g2)"/><stop offset="1" style="stop-color:var(--g2b)"/></linearGradient>
   </defs></svg>
   <header class="ol-head" id="top">
-    <div class="ol-headrow"><h1 class="ol-title">Brazilian E-Commerce <em>Analytics</em></h1><button type="button" class="ol-theme" aria-pressed="false" aria-label="Switch between light and dark theme"><span data-mode="dark">☾ Dark</span><span data-mode="light">☀ Light</span></button></div>
+    <div class="ol-headrow"><h1 class="ol-title">Olist Marketplace Performance · <em>Brazil 2016–2018</em></h1><button type="button" class="ol-theme" aria-pressed="false" aria-label="Switch between light and dark theme"><span data-mode="dark">☾ Dark</span><span data-mode="light">☀ Light</span></button></div>
     <p class="ol-take" id="takeaway">In the selected period customers placed <b data-draw="kv" data-source="kpis" data-field="orders" data-row="0" data-fmt="int" class="dash-skeleton">—</b> orders worth <b data-draw="kv" data-source="kpis" data-field="revenue" data-row="0" data-fmt="brl" class="dash-skeleton">—</b> in GMV. <b data-draw="kv" data-source="kpis" data-field="late_rate" data-row="0" data-fmt="pct" class="dash-skeleton">—</b> of delivered orders arrived late, and late orders averaged <b data-draw="kv" data-source="kpis" data-field="review_late" data-row="0" data-fmt="d2" class="dash-skeleton">—</b> stars against <b data-draw="kv" data-source="kpis" data-field="review_ontime" data-row="0" data-fmt="d2" class="dash-skeleton">—</b> for on-time ones.</p>
   </header>
 
@@ -46,6 +41,7 @@
       <h2 class="ol-hero-t" id="hero-t">Late orders are rated <span data-draw="kv" data-source="kpis" data-field="review_gap" data-row="0" data-fmt="d2" class="dash-skeleton">—</span> stars lower</h2>
       <p class="ol-hero-kv"><span class="ol-hero-n"><span data-draw="kv" data-source="kpis" data-field="review_late" data-row="0" data-fmt="d2" class="dash-skeleton">—</span><small>★ late</small></span> <span class="ol-hero-vs">vs</span> <span class="ol-hero-n"><span data-draw="kv" data-source="kpis" data-field="review_ontime" data-row="0" data-fmt="d2" class="dash-skeleton">—</span><small>★ on time</small></span></p>
       <p class="ol-hero-x">Orders delivered after the promised date are <span data-draw="kv" data-source="kpis" data-field="late_rate" data-row="0" data-fmt="pct" class="dash-skeleton">—</span> of deliveries but <span data-draw="kv" data-source="kpis" data-field="late_share_of_negative" data-row="0" data-fmt="pct" class="dash-skeleton">—</span> of all 1–2★ reviews.</p>
+      <p class="ol-hero-empty" data-draw="hero-state" data-source="kpis"></p>
       <p class="ol-hero-cav"><b>Association, not proven cause:</b> late orders also differ in distance, region and product. The delivery finding below says where to act first.</p>
     </div>
     <div class="ol-kpis ol-kpis-row">
@@ -167,6 +163,3 @@
     </ul>
   </details>
 </div>
-<script src="core.js"></script>
-<script src="pages.js"></script>
-<script src="extras.js"></script>

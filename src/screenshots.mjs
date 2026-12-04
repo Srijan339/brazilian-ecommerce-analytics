@@ -27,7 +27,7 @@ const PORT = 9333;
 const SHOTS = [
   { name: 'dark-overview', url: '/?theme=dark#overview', w: 1440, h: 1700 },
   { name: 'light-overview', url: '/?theme=light#overview', w: 1440, h: 1700 },
-  { name: 'dark-customers', url: '/?theme=dark#customers', w: 1440, h: 1900 },
+  { name: 'dark-customers', url: '/?theme=dark#customers', w: 1440, h: 1500, at: '#p-cohort' }, // cohort retention heatmap
   { name: 'light-delivery', url: '/?theme=light#delivery', w: 1440, h: 1900 },
   { name: 'mobile-dark', url: '/?theme=dark#overview', w: 390, h: 2200, mobile: true },
   { name: 'mobile-light', url: '/?theme=light#sales', w: 390, h: 2200, mobile: true },
@@ -67,7 +67,9 @@ async function shoot(s) {
   }
   if (!ready) throw new Error('page did not finish loading: ' + s.url);
   await sleep(1800); // count-up and chart animations
-  await evaluate('scrollTo(0, 0)'); await sleep(300);
+  // `at`: start the shot at that panel (below the sticky filter bar), else at the top of the page.
+  await evaluate(s.at ? `(() => { const f = document.querySelector('.ol-filters'); scrollTo(0, document.querySelector('${s.at}').getBoundingClientRect().top + scrollY - (f ? f.offsetHeight + 24 : 24)); })()` : 'scrollTo(0, 0)');
+  await sleep(500);
   const empty = await evaluate(`document.querySelectorAll('.ol-empty').length`);
   const { data } = await cdp('Page.captureScreenshot', { format: 'png' }, 60000);
   writeFileSync(join(OUT, s.name + '.png'), Buffer.from(data, 'base64'));

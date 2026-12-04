@@ -110,6 +110,8 @@ def main():
         "weekday_orders": d.order_purchase_timestamp.dt.day_name().value_counts().to_dict(),
     }
     out["sales"]["yoy_jan_aug"] = round(out["sales"]["revenue_2018_jan_aug"] / out["sales"]["revenue_2017_jan_aug"] - 1, 4)
+    out["sales"]["last_full_month"] = full.index[-1]
+    out["sales"]["last_full_month_growth"] = round(full.revenue.iloc[-1] / full.revenue.iloc[-2] - 1, 4)
 
     # B. Products
     c = di.groupby("category").agg(revenue=("rev", "sum"), items=("order_item_id", "size")).sort_values("revenue", ascending=False)
@@ -118,7 +120,8 @@ def main():
         "categories": len(c), "top5": c.head(5).round(4).reset_index().to_dict("records"),
         "bottom5": c.tail(5).round(4).reset_index().to_dict("records"),
         "top10_share": round(c.share.head(10).sum(), 4),
-        "categories_for_80pct": int((c.share.cumsum() < 0.8).sum() + 1),
+        "categories_for_80pct": int((c.share.cumsum() < 0.8).sum() + 1), "pareto_share": 0.8,
+        "items_sold": int(c["items"].sum()),
         "items_per_order_mean": round(it.groupby("order_id").size().mean(), 3),
         "single_item_order_share": round((it.groupby("order_id").size() == 1).mean(), 4),
     }
@@ -138,6 +141,8 @@ def main():
         "sp_aov": round(st.loc["SP", "aov"], 2),
         "highest_aov_states": st[st.orders >= 100].aov.nlargest(3).round(2).to_dict(),
         "spend_p50": round(cu.spend.median(), 2), "spend_p90": round(cu.spend.quantile(0.9), 2),
+        "gmv_per_customer": round(cu.spend.sum() / len(cu), 2),
+        "one_extra_point_customers": round(0.01 * len(cu)),  # what +1 percentage point of repeat rate means
     }
 
     # D. Sellers
@@ -202,6 +207,7 @@ def main():
     out["delivery"] = {
         "avg_days": round(dd.delivery_days.mean(), 2), "median_days": round(dd.delivery_days.median(), 2),
         "avg_estimated_days": round(est.mean(), 2), "late_rate": round(dd.is_late.mean(), 4),
+        "ontime_rate": round(1 - dd.is_late.mean(), 4),
         "avg_delay_when_late": round(dd.delay_days[dd.is_late == 1].mean(), 2),
         "avg_days_early_when_on_time": round(-dd.delay_days[dd.is_late == 0].mean(), 2),
         "slowest_states": sd.days.nlargest(3).round(1).to_dict(), "fastest_states": sd.days.nsmallest(3).round(1).to_dict(),
@@ -228,6 +234,8 @@ def main():
     }
     neg = r[r.review_score <= 2]
     out["satisfaction"]["late_share_of_negative"] = round((neg.is_late == 1).sum() / len(neg), 4)
+    out["satisfaction"]["pos_rate"] = round(float((r.review_score >= 4).mean()), 4)
+    out["satisfaction"]["neg_rate"] = round(float((r.review_score <= 2).mean()), 4)
 
     # H. Shopping times (purchase timestamp, local time as recorded)
     hs = d.order_purchase_timestamp.dt.hour.value_counts(normalize=True).sort_index()

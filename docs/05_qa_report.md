@@ -245,3 +245,31 @@ Hero text that was 80–85% white is now solid white, and the lime glow dropped 
 | P4-12 | Console errors during all of the above | None | None | ✅ Pass | harness | — |
 | P4-13 | Screen reader, Firefox/Safari, touch devices | — | Not run | ⚪ Not tested | — | Phase 5 |
 | P4-14 | Claude artifact | — | Frozen by decision | ⚪ Not tested | — | Sync decided at the end |
+
+## 5.14 Phase 5: release checks (final)
+
+Tested 2026-12-04 on Windows 11, headless Edge 158 (`src/screenshots.mjs`, `src/benchmark_web.mjs`) and the Claude desktop browser pane (Chromium). Benchmarks are in the README (Benchmarks) and `reports/benchmark.json`.
+
+**Removed:** the standalone `dashboard/index.html` + `dash-shim.js` front end and `docs/screenshots/claude-artifact/`. They existed only to mirror the Claude artifact, which is frozen and not synced; nothing in the Pages build read them (`src/build_docs.py` uses `dashboard/page.html`, `core.js`, `pages.js`, `extras.js`, the CSS files and `dashboard/data/`). The artifact-only `window.claude` download branch and `.gz-art` CSS went with them. The rebuilt `docs/index.html` is byte-identical to the build before the removal. Earlier sections that mention `dash-shim.js` are kept as a dated log.
+
+| ID | Test | Expected | Actual | Status |
+|---|---|---|---|---|
+| P5-1 | Commit history rewrite (`git filter-branch --msg-filter`) | No AI attribution lines; author and committer = the repo owner only | 0 `Co-Authored-By` lines on `main`; one author/committer identity; trees identical to the backup branch (`git diff` empty) | ✅ Pass |
+| P5-2 | `node src/screenshots.mjs --engine` | All equal | 1230/1230: config 6, raw 427, extract 377, engine 419, docs 1 | ✅ Pass |
+| P5-3 | `python src/validate.py --mutation-test` | Every planted error caught | 17/17 caught (KPIs, slice, findings, seller analysis, both cohort matrices, cohort config) | ✅ Pass |
+| P5-4 | Docs-vs-JSON check (`--docs-only`, also inside every validate run) | 0 untraced figures | 544 figures in README and docs 01–04, 06–08 traced to `reports/*.json`, 0 untraced. During this phase it caught real drift: stale cohort medians in 03 (2.32% / 3.15% / 43 days), a wrong zip-prefix count of mine in 01, and an "11 MB" payload in 02 | ✅ Pass |
+| P5-5 | Benchmarks (`python src/benchmark.py`) | Measured, not estimated | Data scale, pipeline (median of 3), payload raw/gzip, browser load and redraw (median of 5 loads and 12 filter changes), validation counts written to `reports/benchmark.json` | ✅ Pass |
+| P5-6 | Print at normal text size (no scaling) | Readable, each tab starts a new page | 12 A4 pages: Overview 2, Sales 1, Customers 2, Products 2, Delivery 2, Reviews 1, definitions 2. The ≈9 pages hoped for is not reachable at normal size, because Products and Delivery also need two pages | ✅ Pass (12, not 9) |
+| P5-7 | Tab bar at 390 and 360 px: edge fade vs wrap | All 6 tabs discoverable | Wrap: 6/6 visible on two rows, 44 px targets. Edge fade: 3/6 visible without scrolling. Wrap shipped | ✅ Pass |
+| P5-8 | Headline with no matching orders, or too few reviewed orders | Plain message, no "rated — stars lower" | "No orders match these filters." / "Not enough reviewed orders to compare."; normal headline after Reset | ✅ Pass |
+| P5-9 | New title "Olist Marketplace Performance · Brazil 2016–2018" | In the page and all screenshots | Regenerated: dark/light Overview, Customers (framed on the cohort heatmap), light Delivery, phone dark/light | ✅ Pass |
+| P5-10 | Console errors during the runs above | None | None | ✅ Pass |
+
+**Not tested (honest list):**
+
+* Screen readers (NVDA, JAWS, VoiceOver): the ARIA wiring was checked in the DOM, not heard.
+* Firefox and Safari: only Chromium engines (Edge, the Claude browser pane) were run.
+* Real touch devices: phone layouts were checked with mobile emulation only.
+* Printing outside Chromium's print path, and on Letter paper.
+* Load time over a real network: browser timings are from localhost and exclude transfer time.
+* The Claude artifact: frozen by decision and not synced with this release.

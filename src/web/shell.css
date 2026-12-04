@@ -1,4 +1,4 @@
-/* GitHub Pages only: page-level rules (the Claude dashboard owns html/body there). */
+/* GitHub Pages only: page-level rules (html/body). */
 html { scroll-behavior: smooth; }
 body { margin: 0; background: #0B0B10; font: 14px/1.5 var(--font-anthropic-sans); -webkit-font-smoothing: antialiased; }
 body:has(.ol-light) { background: #F6F5FB; }

@@ -1,5 +1,5 @@
-/* GitHub Pages runtime: a small stand-in for the Claude dashboard API (dash.*), so the same
-   core.js / pages.js / extras.js run as a static site. Data: columnar JSON in data/. */
+/* GitHub Pages runtime: the small dash.* API (data, calc, draw, params) that
+   core.js / pages.js / extras.js run on as a static site. Data: columnar JSON in data/. */
 (function () {
   const SOURCES = { orders: 'data/orders.json', items: 'data/items.json', brazil_states: 'data/brazil_states.json', eda_summary: 'data/eda_summary.json' };
   const COLUMNAR = { orders: true, items: true };
@@ -113,7 +113,7 @@
     colors: ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)'],
   };
 
-  // CSV export without the Claude downloads capability: a plain browser download.
+  // CSV export: a plain browser download.
   window.OL_SAVE = async (filename, text) => {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));

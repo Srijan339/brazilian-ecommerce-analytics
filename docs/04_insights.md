@@ -51,7 +51,7 @@ Supporting visuals for each row are on the matching dashboard page (see the READ
 ## 4.3 Summary lists
 
 **Three opportunities**
-1. Retention: lift the 2.16% repeat rate (2nd order on a different day). Each extra point is about 930 additional repeat customers at today's base of 93,358.
+1. Retention: lift the 2.16% repeat rate (2nd order on a different day). Each extra point is about 934 additional repeat customers at today's base of 93,358.
 2. High-AOV states (PB, AL, RO) where better logistics could unlock volume.
 3. Category depth: 18 categories make 80% of GMV. Growing mid-tier categories reduces dependence on the top 5.
 
@@ -78,7 +78,7 @@ Tags: **[Correlation]** the evidence is an association in historical data, so a 
 
 ### Retention
 * **Measure repeat buying on the different-day rule** and report the same-day figure alongside it. 2.16% vs 3.0% (V `repeat_customer_rate_distinct_days`, `repeat_customer_rate_any_order`). [Descriptive]
-* **Target the first-to-second purchase.** The median customer who returns does so after 106 days (E `cohorts.median_days_to_second`, cohorts observed ≥ 180 days), and the median 180-day repeat rate is 1.88% (E `cohorts.rate_180d_median`). Test a post-delivery offer between 30 and 120 days after the first order against a holdout group. [Correlation: a lift can only be claimed from the test]
+* **Target the first-to-second purchase.** The median customer who returns does so after 106 days (E `cohorts.median_days_to_second`, cohorts observed ≥ 180 days), and the median 180-day repeat rate is 1.88% (E `cohorts.rate_180d_median`). Test a post-delivery offer around the median gap to a second order, 106 days after the first order against a holdout group. [Correlation: a lift can only be claimed from the test]
 * **Investigate split checkouts.** 28.1% of customers with two or more orders placed every extra order on the same day as the first (V `overview_findings.same_day_only_share`). If one shopping session is breaking into several orders, it may also mean several freight charges for the customer. Check the checkout flow before treating this as demand. [Descriptive; intent not provable from timestamps]
 
 ### Delivery

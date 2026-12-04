@@ -253,11 +253,7 @@
   });
 
   // ---------- CSV export ----------
-  OL.saveFile = window.OL_SAVE || (async (filename, data) => {
-    const dl = window.claude && (await claude.use('downloads'));
-    if (!dl) throw new Error('Downloads are not available here');
-    await dl.save({ filename, data });
-  });
+  OL.saveFile = window.OL_SAVE; // plain browser download, set by src/web/runtime.js
   const cell = (v) => {
     if (v == null || (typeof v === 'number' && isNaN(v))) return '';
     let s = typeof v === 'number' ? String(Math.round(v * 1e4) / 1e4) : String(v);
@@ -280,9 +276,6 @@
     try { await OL.saveFile(`olist_${b.dataset.export}_${tag}.csv`, OL.toCSV(d.data)); } catch (e) { /* declined or unavailable */ }
     b.classList.remove('is-busy');
   }));
-  if (!window.OL_SAVE && window.claude) {
-    claude.use('downloads').then((dl) => { if (!dl) document.querySelectorAll('.ol-dl').forEach((b) => { b.hidden = true; }); });
-  }
 
   // ---------- light / dark toggle ----------
   const lum = (c) => { const m = (c.match(/[\d.]+/g) || [0, 0, 0]).map(Number); return (0.299 * m[0] + 0.587 * m[1] + 0.114 * m[2]) / 255; };

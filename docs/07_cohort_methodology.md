@@ -30,7 +30,7 @@ The data ends with the last **delivered** purchase on **29 Aug 2018** [`cohorts.
 
 ## 7.3 Greyed-out cohorts
 
-Rows are greyed out when the cohort has **fewer than 300 customers** or starts **before January 2017**, i.e. Sep–Dec 2016, the platform's launch period, when the data holds very few orders. Three cohorts meet these rules: Sep 2016, Oct 2016 and Dec 2016 [`cohorts.greyed`]. Nov 2016 has no delivered first orders, so it has no row. Grey rows are still shown, but their percentages rest on 1 to 262 customers, so do not compare them with the other cohorts.
+Rows are greyed out when the cohort has **fewer than 300 customers** or starts **before January 2017**, i.e. Sep–Dec 2016, the platform's launch period, when the data holds very few orders. Three cohorts meet these rules: Sep 2016, Oct 2016 and Dec 2016 [`cohorts.greyed`]. Nov 2016 has no delivered first orders, so it has no row. Grey rows are still shown, but their percentages rest on fewer than 300 customers each, so do not compare them with the other cohorts.
 
 ## 7.4 What the matrix shows
 
