@@ -2,7 +2,7 @@
 
 An end-to-end analytics project on the **Olist Brazilian E-Commerce dataset** (99,441 orders, 2016–2018). It covers data profiling, cleaning into a star schema, EDA, and a KPI framework with DAX equivalents. The result is an **interactive, fully cross-filtered 6-page dashboard** whose numbers are validated against an independent pandas calculation.
 
-**Live demo:** `https://<your-github-username>.github.io/brazilian-ecommerce-analytics/` *(placeholder: live once GitHub Pages is enabled, see [Deploy](#deploy-to-github-pages))*
+**Live demo:** https://srijan339.github.io/brazilian-ecommerce-analytics/
 
 <!-- Screenshots: regenerate with `node src/screenshots.mjs` (see "Rebuild the data") -->
 | Dark (default) | Light |
@@ -113,8 +113,8 @@ Edit the sources (`dashboard/*`, `src/web/*`), not the generated files in `docs/
 1. Push the repository to GitHub, including the generated `docs/` folder.
 2. Go to **Settings → Pages**.
 3. Under **Build and deployment**, set **Source: Deploy from a branch**, **Branch: `main`**, **Folder: `/docs`**, then click **Save**.
-4. After a minute the site is live at `https://<your-github-username>.github.io/<repo-name>/`. Put that URL in the *Live demo* line above.
-5. Update the **View on GitHub** link: change `REPO_URL` in `src/build_docs.py` and run `python src/build_docs.py`.
+4. After a minute the site is live at `https://<your-github-username>.github.io/<repo-name>/`.
+5. If you fork or rename the repo, update the **View on GitHub** link: change `REPO_URL` in `src/build_docs.py` and run `python src/build_docs.py`.
 
 `docs/.nojekyll` stops GitHub from running Jekyll over the folder.
 
