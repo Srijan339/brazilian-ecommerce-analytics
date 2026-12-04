@@ -1,6 +1,6 @@
 # 5. Dashboard QA report
 
-Round 1 (v1) was tested 2026-12-04 on the live Claude dashboard and the standalone build (`dashboard/index.html`, Chromium/Edge, 1280–1360 px). Round 2 (new features plus the GitHub Pages site in `docs/`) is in sections 5.6–5.8. Only tests that were actually run are marked as passed.
+Round 1 (v1) was tested 2026-12-04 on the hosted dashboard version (a separately hosted copy of the same dashboard, later frozen) and the standalone build (`dashboard/index.html`, Chromium/Edge, 1280–1360 px). Round 2 (new features plus the GitHub Pages site in `docs/`) is in sections 5.6–5.8. Only tests that were actually run are marked as passed.
 
 ## 5.1 Data accuracy (dashboard vs independent pandas calculation)
 
@@ -57,7 +57,7 @@ Round 1 (v1) was tested 2026-12-04 on the live Claude dashboard and the standalo
 
 ## 5.6 Round 2: new features and the GitHub Pages build (`docs/`)
 
-Tested 2026-12-04 by serving `docs/` with `python -m http.server`. Browser runs used the Claude desktop browser pane (≈800–1024 px wide, and 375 × 812 mobile emulation) plus headless Edge 158 via the DevTools protocol (`src/screenshots.mjs`) at 1440 px and 390 px.
+Tested 2026-12-04 by serving `docs/` with `python -m http.server`. Browser runs used an in-app Chromium browser pane (≈800–1024 px wide, and 375 × 812 mobile emulation) plus headless Edge 158 via the DevTools protocol (`src/screenshots.mjs`) at 1440 px and 390 px.
 
 | Check | Pages build (`docs/`) | Original dashboard / pandas | Status |
 |---|---:|---:|---|
@@ -75,7 +75,7 @@ Tested 2026-12-04 by serving `docs/` with `python -m http.server`. Browser runs 
 | Weekday × hour heatmap: 168 cells, tooltips give orders + revenue | ✅ Pass |
 | Review vs delivery delay: one dot per day from −20 to +20, sized by reviews, late days in red | ✅ Pass (4.14★ at 5 days early, 4.04★ on the estimated day, 3.81★ at 1 day late) |
 | **CSV export** (states, customer frequency, heatmap, review-delay) under active filters | ✅ Pass: file names carry the filters (`olist_states_2017-01_2017-12_bed_bath_table_SP_delivered.csv`), contents match the filtered calcs (SP row = 1,891 orders, R$235,620.48), 168 heatmap rows |
-| Export in the Claude artifact | Uses the runtime's `downloads` capability; the button hides itself if the capability is unavailable (code path reviewed, not clicked in the live artifact) |
+| Export in the hosted version | Uses the host runtime's `downloads` capability; the button hides itself if the capability is unavailable (code path reviewed, not clicked in the hosted version) |
 | Theme toggle: dark default → light → saved across reloads; `?theme=light` URL option | ✅ Pass |
 | Active filter pills glow; chips clear filters; Reset restores defaults (96,478 orders) | ✅ Pass |
 | Count-up KPIs on load and on filter change; final value equals the formatted figure | ✅ Pass (after the fix in defect 9) |
@@ -106,7 +106,7 @@ Tested 2026-12-04 by serving `docs/` with `python -m http.server`. Browser runs 
 
 ## 5.10 Round 3, phase 2: customer cohorts
 
-Tested 2026-12-04. Browsers actually run: the Claude desktop browser pane (Chromium-based) at 1280 × 1000 and 375 × 812 (mobile emulation), serving `docs/` with `python -m http.server`. No other browser was run in this phase.
+Tested 2026-12-04. Browsers actually run: an in-app Chromium browser pane at 1280 × 1000 and 375 × 812 (mobile emulation), serving `docs/` with `python -m http.server`. No other browser was run in this phase.
 
 | ID | Test | Expected | Actual | Status | Evidence | Open issue |
 |---|---|---|---|---|---|---|
@@ -123,7 +123,7 @@ Tested 2026-12-04. Browsers actually run: the Claude desktop browser pane (Chrom
 | P2-11 | Mobile 375 px | No page overflow; heatmap scrolls inside its card | Page overflow 0 px; chart 640 px wide in a 314 px box | ✅ Pass | browser | 390 px not run in this phase |
 | P2-12 | All six tabs still draw, no console errors | 30 charts, 0 errors | 3 + 6 + 6 + 4 + 6 + 5 charts drawn, 0 empty, 0 console errors | ✅ Pass | browser | — |
 | P2-13 | Keyboard access to heatmap cells | — | Cells are pointer-only (as for the other charts) | ⚪ Not tested | — | Phase 4 adds text descriptions and keyboard work |
-| P2-14 | Claude artifact | — | Frozen by decision; not updated | ⚪ Not tested | — | Sync decided at the end |
+| P2-14 | Hosted dashboard version | — | Frozen by decision; not updated | ⚪ Not tested | — | Sync decided at the end |
 
 **Payload change (phase 2):** `orders.json` swaps the weekday column `wd` for the purchase-day column `dy`. Raw size 6,665,853 → 6,864,405 bytes (+3.0%); gzip −9: 1,338,077 → 1,339,630 bytes (+0.1%). `items.json` is unchanged.
 
@@ -156,7 +156,7 @@ Tested 2026-12-04. Browsers actually run: the Claude desktop browser pane (Chrom
 
 ## 5.12 Round 3, phase 3: executive Overview and GMV labelling
 
-Tested 2026-12-04 by serving `docs/`. Browsers actually run: headless Edge via `src/screenshots.mjs` at 1440 px and 390 px (mobile emulation), and the Claude desktop browser pane (Chromium) for filter interactions. No non-Chromium browser was run.
+Tested 2026-12-04 by serving `docs/`. Browsers actually run: headless Edge via `src/screenshots.mjs` at 1440 px and 390 px (mobile emulation), and an in-app Chromium browser pane for filter interactions. No non-Chromium browser was run.
 
 | ID | Test | Expected | Actual | Status | Evidence | Open issue |
 |---|---|---|---|---|---|---|
@@ -169,7 +169,7 @@ Tested 2026-12-04 by serving `docs/`. Browsers actually run: headless Edge via `
 | P3-7 | Mobile 390 px | No overflow; KPI values fit | First capture clipped the GMV value (the old hero-card font rule won); fixed and re-captured | ✅ Pass after fix | screenshot | — |
 | P3-8 | Console errors (load, filter, empty state) | None | None | ✅ Pass | browser | — |
 | P3-9 | 768 px tablet, keyboard-only, print | — | Not run in this phase | ⚪ Not tested | — | Phase 4/5 |
-| P3-10 | Claude artifact | — | Frozen by decision | ⚪ Not tested | — | Sync decided at the end |
+| P3-10 | Hosted dashboard version | — | Frozen by decision | ⚪ Not tested | — | Sync decided at the end |
 
 ## 5.13 Phase 4: content refinements, UX and accessibility
 
@@ -244,13 +244,13 @@ Hero text that was 80–85% white is now solid white, and the lime glow dropped 
 | P4-11 | Standalone `dashboard/` build (dash-shim) | Renders | All charts drawn at 768/390/1440 | ✅ Pass | harness | — |
 | P4-12 | Console errors during all of the above | None | None | ✅ Pass | harness | — |
 | P4-13 | Screen reader, Firefox/Safari, touch devices | — | Not run | ⚪ Not tested | — | Phase 5 |
-| P4-14 | Claude artifact | — | Frozen by decision | ⚪ Not tested | — | Sync decided at the end |
+| P4-14 | Hosted dashboard version | — | Frozen by decision | ⚪ Not tested | — | Sync decided at the end |
 
 ## 5.14 Phase 5: release checks (final)
 
-Tested 2026-12-04 on Windows 11, headless Edge 158 (`src/screenshots.mjs`, `src/benchmark_web.mjs`) and the Claude desktop browser pane (Chromium). Benchmarks are in the README (Benchmarks) and `reports/benchmark.json`.
+Tested 2026-12-04 on Windows 11, headless Edge 158 (`src/screenshots.mjs`, `src/benchmark_web.mjs`) and an in-app Chromium browser pane. Benchmarks are in the README (Benchmarks) and `reports/benchmark.json`.
 
-**Removed:** the standalone `dashboard/index.html` + `dash-shim.js` front end and `docs/screenshots/claude-artifact/`. They existed only to mirror the Claude artifact, which is frozen and not synced; nothing in the Pages build read them (`src/build_docs.py` uses `dashboard/page.html`, `core.js`, `pages.js`, `extras.js`, the CSS files and `dashboard/data/`). The artifact-only `window.claude` download branch and `.gz-art` CSS went with them. The rebuilt `docs/index.html` is byte-identical to the build before the removal. Earlier sections that mention `dash-shim.js` are kept as a dated log.
+**Removed:** the standalone `dashboard/index.html` + `dash-shim.js` front end and the hosted-version screenshot folder under `docs/screenshots/`. They existed only to mirror the hosted dashboard version, which is frozen and not synced; nothing in the Pages build read them (`src/build_docs.py` uses `dashboard/page.html`, `core.js`, `pages.js`, `extras.js`, the CSS files and `dashboard/data/`). The host-specific download branch in `extras.js` and the `.gz-art` CSS went with them. The rebuilt `docs/index.html` is byte-identical to the build before the removal. Earlier sections that mention `dash-shim.js` are kept as a dated log.
 
 | ID | Test | Expected | Actual | Status |
 |---|---|---|---|---|
@@ -268,8 +268,8 @@ Tested 2026-12-04 on Windows 11, headless Edge 158 (`src/screenshots.mjs`, `src/
 **Not tested (honest list):**
 
 * Screen readers (NVDA, JAWS, VoiceOver): the ARIA wiring was checked in the DOM, not heard.
-* Firefox and Safari: only Chromium engines (Edge, the Claude browser pane) were run.
+* Firefox and Safari: only Chromium engines (Edge, an in-app Chromium browser pane) were run.
 * Real touch devices: phone layouts were checked with mobile emulation only.
 * Printing outside Chromium's print path, and on Letter paper.
 * Load time over a real network: browser timings are from localhost and exclude transfer time.
-* The Claude artifact: frozen by decision and not synced with this release.
+* The hosted dashboard version: frozen by decision and not synced with this release.
