@@ -132,13 +132,13 @@ Orders placed 2016-09-04 to 2018-10-17: 99,441 orders from 96,096 unique custome
 
 | Step | Median | Runs |
 |---|---:|---|
-| `pipeline.py`: clean raw CSVs, build the star schema and extracts | 36.35 s | 38.29 / 36.35 / 23.93 s |
-| `analysis.py`: findings and KPIs → `eda_summary.json` | 4.48 s | 4.8 / 4.48 / 4.31 s |
-| `build_docs.py`: build the GitHub Pages site | 4.7 s | 4.7 / 4.74 / 4.69 s |
-| `validate.py`: independent recomputation from the raw CSVs | 27.55 s | 66.18 / 27.55 / 27.28 s |
-| **End to end** (sum of medians) | **73.08 s** | |
+| `pipeline.py`: clean raw CSVs, build the star schema and extracts | 16.65 s | 16.8 / 16.65 / 14.58 s |
+| `analysis.py`: findings and KPIs → `eda_summary.json` | 4.5 s | 4.55 / 4.5 / 4.34 s |
+| `build_docs.py`: build the GitHub Pages site | 4.79 s | 6.01 / 4.79 / 4.72 s |
+| `validate.py`: independent recomputation from the raw CSVs | 24.48 s | 24.1 / 24.48 / 24.63 s |
+| **End to end** (sum of medians) | **50.42 s** | |
 
-Run times on a laptop vary by tens of percent between runs (see the spread); the first `validate.py` run includes a cold disk cache.
+Run times on a laptop vary between runs (see the spread), so they are medians of separate runs, not single timings.
 
 **Dashboard**
 
@@ -157,9 +157,9 @@ MB = 10⁶ bytes. d3 and the web fonts load from CDNs and are not counted; GitHu
 
 | Browser timing (headless Edge `158`, `1440x900`, cache disabled, local server) | Median | Measurements |
 |---|---:|---|
-| First chart drawn | 597 ms | 5 loads: 865, 571, 597, 572, 602 |
-| Fully loaded (every chart drawn) | 598 ms | 865, 579, 598, 573, 603 |
-| Redraw after a filter change | 71 ms | 12 changes: 92, 65, 46, 55, 78, 133, 85, 63, 47, 47, 76, 115 |
+| First chart drawn | 498 ms | 5 loads: 722, 498, 469, 519, 495 |
+| Fully loaded (every chart drawn) | 505 ms | 765, 505, 470, 519, 495 |
+| Redraw after a filter change | 58 ms | 12 changes: 79, 55, 37, 37, 62, 115, 67, 43, 40, 37, 63, 100 |
 
 Load times are from localhost, so they exclude network transfer; over the internet, downloading the gzip payload adds to them.
 
@@ -174,7 +174,7 @@ Load times are from localhost, so they exclude network transfer; over the intern
 | docs: every figure in the README and docs matches a value in `reports/*.json` | 1 of 1 |
 | **Total** | **1230 of 1230** |
 
-Mutation test: 17 known errors planted one at a time, 17 caught. Docs check: 419 figures traced.
+Mutation test: 17 known errors planted one at a time, 17 caught. Docs check: 483 figures traced.
 
 ## How correctness is proven
 

@@ -68,38 +68,38 @@
     "steps": {
       "pipeline.py": {
         "runs_s": [
-          38.29,
-          36.35,
-          23.93
+          16.8,
+          16.65,
+          14.58
         ],
-        "median_s": 36.35
+        "median_s": 16.65
       },
       "analysis.py": {
         "runs_s": [
-          4.8,
-          4.48,
-          4.31
+          4.55,
+          4.5,
+          4.34
         ],
-        "median_s": 4.48
+        "median_s": 4.5
       },
       "build_docs.py": {
         "runs_s": [
-          4.7,
-          4.74,
-          4.69
+          6.01,
+          4.79,
+          4.72
         ],
-        "median_s": 4.7
+        "median_s": 4.79
       },
       "validate.py": {
         "runs_s": [
-          66.18,
-          27.55,
-          27.28
+          24.1,
+          24.48,
+          24.63
         ],
-        "median_s": 27.55
+        "median_s": 24.48
       }
     },
-    "end_to_end_median_s": 73.08
+    "end_to_end_median_s": 50.42
   },
   "dashboard": {
     "payload": {
@@ -146,37 +146,37 @@
       "server": "python -m http.server on localhost (no compression)",
       "loads": 5,
       "first_chart_ms": [
-        865,
-        571,
-        597,
-        572,
-        602
+        722,
+        498,
+        469,
+        519,
+        495
       ],
       "loaded_ms": [
-        865,
-        579,
-        598,
-        573,
-        603
+        765,
+        505,
+        470,
+        519,
+        495
       ],
-      "first_chart_ms_median": 597,
-      "loaded_ms_median": 598,
+      "first_chart_ms_median": 498,
+      "loaded_ms_median": 505,
       "filter_changes": 12,
       "filter_redraw_ms": [
-        92,
-        65,
-        46,
+        79,
         55,
-        78,
-        133,
-        85,
+        37,
+        37,
+        62,
+        115,
+        67,
+        43,
+        40,
+        37,
         63,
-        47,
-        47,
-        76,
-        115
+        100
       ],
-      "filter_redraw_ms_median": 71
+      "filter_redraw_ms_median": 58
     }
   },
   "validation": {
@@ -212,6 +212,6 @@
     },
     "mutation_tests_run": 17,
     "mutation_tests_caught": 17,
-    "docs_figures_checked": 419
+    "docs_figures_checked": 483
   }
 }
