@@ -72,7 +72,7 @@
   function schedule() { if (!queued) { queued = true; setTimeout(() => { queued = false; render(); }, 0); } }
 
   // ---- count-up for KPI figures: on first show and whenever a filter changes the value ----
-  const NUMERIC = new Set(['brl', 'brl2', 'int', 'intS', 'pct', 'pct0', 'd1', 'd2', 'sgn']);
+  const NUMERIC = new Set(['brl', 'brl2', 'int', 'intS', 'pct', 'pct2', 'pct0', 'd1', 'd2', 'sgn']);
   function countUp(el, from, to, f) {
     if (el._raf) cancelAnimationFrame(el._raf);
     const t0 = performance.now(), dur = 700;
@@ -234,17 +234,21 @@
     const { c, idx, it } = S, O = c.O, I = c.I;
     let prod = 0, fr = 0; for (const j of it) { prod += I.p[j]; fr += I.f[j]; }
     const custs = new Map();
-    let pay = 0, payN = 0, dS = 0, dN = 0, eS = 0, late = 0, ltN = 0, lateDl = 0, rS = 0, rN = 0, pos = 0, neg = 0, rlS = 0, rlN = 0, roS = 0, roN = 0;
+    let pay = 0, payN = 0, dS = 0, dN = 0, eS = 0, late = 0, ltN = 0, lateDl = 0, rS = 0, rN = 0, pos = 0, neg = 0, negLate = 0, rlS = 0, rlN = 0, roS = 0, roN = 0;
     for (const i of idx) {
-      inc(custs, O.cu[i]);
+      const cr = custs.get(O.cu[i]); // [orders, first purchase day, ordered on 2+ different days]
+      if (!cr) custs.set(O.cu[i], [1, O.dy[i], false]); else { cr[0]++; if (O.dy[i] !== cr[1]) cr[2] = true; }
       const p = O.cc[i] + O.bo[i] + O.vo[i] + O.dc[i]; if (p > 0) { pay += p; payN++; }
       if (!isNaN(O.dd[i])) { dS += O.dd[i]; dN++; eS += O.dd[i] - O.dl[i]; }
       if (O.lt[i] >= 0) { ltN++; if (O.lt[i] === 1) { late++; lateDl += O.dl[i]; } }
       const r = O.rv[i];
-      if (r > 0) { rS += r; rN++; if (r >= 4) pos++; if (r <= 2) neg++;
+      if (r > 0) { rS += r; rN++; if (r >= 4) pos++; if (r <= 2) { neg++; if (O.lt[i] === 1) negLate++; }
         if (O.lt[i] === 1) { rlS += r; rlN++; } else if (O.lt[i] === 0) { roS += r; roN++; } }
     }
-    let rep = 0, repOrders = 0; custs.forEach((v) => { if (v > 1) { rep++; repOrders += v; } });
+    // Repeat customer (primary): delivered orders on 2+ different purchase days; same-day second orders are
+    // mostly split checkouts (docs/07). The *_any figures keep the older rule: any 2+ orders.
+    let rep = 0, repOrders = 0, repAny = 0, repAnyOrders = 0;
+    custs.forEach(([n, , multi]) => { if (n > 1) { repAny++; repAnyOrders += n; } if (multi) { rep++; repOrders += n; } });
     const sellers = new Map(), cats = new Set();
     for (const j of it) { inc(sellers, I.se[j], I.p[j] + I.f[j]); cats.add(I.cat[j]); }
     const sv = Array.from(sellers.values()).sort((a, b) => b - a), top = Math.max(1, Math.ceil(sv.length * 0.1));
@@ -252,11 +256,14 @@
     const full = OL.monthly(S).filter((r) => !r.partial), last = full[full.length - 1], prev = full[full.length - 2];
     return [{ revenue, product: prod, freight: fr, orders, aov: mean(revenue, orders), customers: cu,
       rev_per_customer: mean(revenue, cu), orders_per_customer: mean(orders, cu), repeat_customers: rep,
-      repeat_rate: mean(rep, cu), repeat_order_share: mean(repOrders, orders), items: it.length,
+      repeat_rate: mean(rep, cu), repeat_order_share: mean(repOrders, orders), repeat_customers_any: repAny,
+      repeat_rate_any: mean(repAny, cu), repeat_order_share_any: mean(repAnyOrders, orders),
+      same_day_only_share: mean(repAny - rep, repAny), items: it.length,
       avg_item_price: mean(prod, it.length), payment: pay, avg_payment: mean(pay, payN),
       deliv_days: mean(dS, dN), est_days: mean(eS, dN), ontime_rate: mean(ltN - late, ltN), late_rate: mean(late, ltN),
       avg_delay_late: mean(lateDl, late), review_avg: mean(rS, rN), reviews: rN, pos_rate: mean(pos, rN), neg_rate: mean(neg, rN),
-      review_late: mean(rlS, rlN), review_ontime: mean(roS, roN), sellers: sv.length,
+      review_late: mean(rlS, rlN), review_ontime: mean(roS, roN), review_gap: rlN && roN ? roS / roN - rlS / rlN : null,
+      late_share_of_negative: mean(negLate, neg), sellers: sv.length,
       top_seller_share: mean(sv.slice(0, top).reduce((a, b) => a + b, 0), revenue), categories: cats.size,
       last_month: last ? OL.mlong(last.month) : null,
       last_growth: last && prev && prev.revenue ? last.revenue / prev.revenue - 1 : null }];
@@ -388,7 +395,9 @@
   // `state`, which keeps customers whose first delivered order went to that customer state: a cohort
   // needs each customer's whole history, so the month, category and status filters are not applied.
   // Cell k: share of the cohort with another delivered order in calendar month cohort+k (k = 0: a
-  // second order in the cohort month). Cells after the month of the last delivered purchase are
+  // second order in the cohort month; m0_same_day_only: share whose extra M0 orders were all on the
+  // first-order day). The "second order" behind the 90/180-day rates and days to 2nd order is the
+  // first delivered order on a DIFFERENT purchase day (same-day ones are mostly split checkouts). Cells after the month of the last delivered purchase are
   // right-censored (null), as are 90/180-day rates whose window runs past that day.
   // Mirrors cohort_matrix() in src/analysis.py; src/validate.py checks both. `cfg` is cohort_config from
   // data/eda_summary.json (written by analysis.py, the only place the settings are defined).
@@ -404,6 +413,7 @@
       if (O.s[i] === 'delivered' && O.dy[i] >= endDy) { endDy = O.dy[i]; endMn = MN[O.mi[i]]; }
     }
     const first = new Int32Array(maxCu + 1).fill(-1), lastK = new Int16Array(maxCu + 1), nth = new Int8Array(maxCu + 1);
+    const m0 = new Int8Array(maxCu + 1); // 0 no other M0 order, 1 same-day only, 2 one on another day
     const tab = new Map();
     for (let i = 0; i < c.n; i++) {
       if (O.s[i] !== 'delivered') continue;
@@ -412,12 +422,15 @@
         first[cu] = i; lastK[cu] = -1; nth[cu] = 1;
         if (state && O.st[i] !== state) continue;
         const m = O.m[i]; let r = tab.get(m);
-        if (!r) tab.set(m, (r = { customers: 0, counts: new Array(K + 1).fill(0), gaps: [] }));
+        if (!r) tab.set(m, (r = { customers: 0, counts: new Array(K + 1).fill(0), gaps: [], cu: [] }));
+        r.cu.push(cu);
         r.customers++; continue;
       }
       if (state && O.st[f] !== state) continue;
       const r = tab.get(O.m[f]), k = MN[O.mi[i]] - MN[O.mi[f]];
-      if (nth[cu] === 1) { r.gaps.push(O.dy[i] - O.dy[f]); nth[cu] = 2; }
+      const gap = O.dy[i] - O.dy[f];
+      if (k === 0) m0[cu] = Math.max(m0[cu], gap > 0 ? 2 : 1);
+      if (nth[cu] === 1 && gap > 0) { r.gaps.push(gap); nth[cu] = 2; }
       if (k <= K && k !== lastK[cu]) { r.counts[k]++; lastK[cu] = k; }
     }
     const endDay = new Date(day0 + endDy * 864e5).toISOString().slice(0, 10);
@@ -426,6 +439,7 @@
       const lastDy = (Date.UTC(+cohort.slice(0, 4), +cohort.slice(5, 7), 0) - day0) / 864e5; // last day of the cohort month
       const row = { cohort, customers: size };
       r.counts.forEach((n, k) => { row['m' + k] = cm + k <= endMn ? n / size : null; });
+      row.m0_same_day_only = row.m0 == null ? null : r.cu.filter((u) => m0[u] === 1).length / size;
       for (const w of cfg.windows) row['repeat_' + w + 'd'] = lastDy + w <= endDy ? r.gaps.filter((g) => g <= w).length / size : null;
       row.second_orders = r.gaps.length;
       // too short a history only shows short gaps, so no median for it
@@ -455,7 +469,7 @@
   const short = (v) => { const a = Math.abs(v); return a >= 1e6 ? (v / 1e6).toFixed(2) + 'M' : a >= 1e4 ? (v / 1e3).toFixed(1) + 'K' : d3.format(',.0f')(v); };
   OL.fmt = {
     brl: (v) => 'R$' + short(v), brl2: (v) => 'R$' + d3.format(',.2f')(v), int: d3.format(','), intS: short,
-    pct: d3.format('.1%'), pct0: d3.format('.0%'), d1: d3.format('.1f'), d2: d3.format('.2f'),
+    pct: d3.format('.1%'), pct2: d3.format('.2%'), pct0: d3.format('.0%'), d1: d3.format('.1f'), d2: d3.format('.2f'),
     days: (v) => d3.format('.1f')(v) + ' days', sgn: (v) => (v > 0 ? '+' : '') + d3.format('.1%')(v), txt: (v) => String(v),
   };
 
@@ -640,15 +654,15 @@ const IN = ['orders', 'items'];
 // ---------- calculations: each re-runs when its inputs or the page filters change ----------
 dash.calc('dims', { inputs: IN, title: 'Filter choices', description: 'Months, categories and customer states found in the data.',
   fn: (orders, items) => OL.dims(orders, items) });
-dash.calc('kpis', { inputs: IN, title: 'Headline KPIs', description: 'All headline figures for the current filters. Revenue = item price + freight of in-scope items.',
+dash.calc('kpis', { inputs: IN, title: 'Headline KPIs', description: 'All headline figures for the current filters. GMV = item price + freight of in-scope items.',
   fn: (orders, items) => OL.kpis(OL.sel(orders, items, dash.params())) });
-dash.calc('monthly', { inputs: IN, title: 'Monthly trend', description: 'Revenue, orders, delivery and reviews by purchase month.',
+dash.calc('monthly', { inputs: IN, title: 'Monthly trend', description: 'GMV, orders, delivery and reviews by purchase month.',
   fn: (orders, items) => OL.monthly(OL.sel(orders, items, dash.params())) });
 dash.calc('status', { inputs: IN, title: 'Orders by status', description: 'Order count per status; ignores the order-status filter.',
   fn: (orders, items) => OL.status(OL.sel(orders, items, dash.params(), 'scope')) });
-dash.calc('categories', { inputs: IN, title: 'Categories', description: 'Revenue, items, orders and average review per product category; ignores the category filter so all categories stay comparable.',
+dash.calc('categories', { inputs: IN, title: 'Categories', description: 'GMV, items, orders and average review per product category; ignores the category filter so all categories stay comparable.',
   fn: (orders, items) => OL.categories(OL.sel(orders, items, dash.params(), 'cat')) });
-dash.calc('states', { inputs: IN, title: 'Customer states', description: 'Orders, revenue, customers, delivery and reviews per customer state; ignores the state filter.',
+dash.calc('states', { inputs: IN, title: 'Customer states', description: 'Orders, GMV, customers, delivery and reviews per customer state; ignores the state filter.',
   fn: (orders, items) => OL.states(OL.sel(orders, items, dash.params(), 'state')) });
 dash.calc('payments', { inputs: IN, title: 'Payment methods', description: 'Payment value and orders per payment type (an order can use several).',
   fn: (orders, items) => OL.payments(OL.sel(orders, items, dash.params())) });
@@ -664,9 +678,9 @@ dash.calc('delay', { inputs: IN, title: 'Delivery vs estimate', description: 'De
   fn: (orders, items) => OL.delay(OL.sel(orders, items, dash.params())) });
 dash.calc('reviews', { inputs: IN, title: 'Review scores', description: 'Orders by review score (latest review per order).',
   fn: (orders, items) => OL.reviews(OL.sel(orders, items, dash.params())) });
-dash.calc('sellers_top', { inputs: IN, title: 'Top sellers', description: 'Ten sellers with the most revenue (anonymised ids).',
+dash.calc('sellers_top', { inputs: IN, title: 'Top sellers', description: 'Ten sellers with the most GMV (anonymised ids).',
   fn: (orders, items) => OL.sellersTop(OL.sel(orders, items, dash.params())) });
-dash.calc('seller_states', { inputs: IN, title: 'Seller states', description: 'Revenue and active sellers by seller state.',
+dash.calc('seller_states', { inputs: IN, title: 'Seller states', description: 'GMV and active sellers by seller state.',
   fn: (orders, items) => OL.sellerStates(OL.sel(orders, items, dash.params())) });
 
 // ---------- tabs ----------
@@ -742,18 +756,18 @@ const C = (i) => dash.colors[i];
 const ok = 'var(--color-ok)', bad = 'var(--cds-chart-status-critical)', muted = 'var(--cds-chart-muted)';
 const charts = {
   // Overview
-  'c-trend': (el, d) => OL.line(el, d, { aria: 'Monthly revenue line chart', yfmt: F.brl,
-    series: [{ key: 'revenue', label: 'Revenue', fmt: F.brl2 }],
+  'c-trend': (el, d) => OL.line(el, d, { aria: 'Monthly GMV line chart', yfmt: F.brl,
+    series: [{ key: 'revenue', label: 'GMV', fmt: F.brl2 }],
     extra: (r) => [['Orders', F.int(r.orders)], ['Avg order value', F.brl2(r.aov)]] }),
   'c-status': (el, d) => OL.barH(el, d, { aria: 'Orders by status', label: (r) => OL.cname(r.status), y: 'orders', fmt: F.int, ylab: 'Orders',
     extra: (r) => [['Share', F.pct(r.share)]] }),
-  'c-topcat': (el, d) => OL.barH(el, d, { aria: 'Top categories by revenue', max: 8, label: (r) => OL.cname(r.category), y: 'revenue', fmt: F.brl, ylab: 'Revenue',
-    sel: () => P().cat, onClick: catClick, extra: (r) => [['Share of revenue', F.pct(r.share)], ['Orders', F.int(r.orders)]] }),
+  'c-topcat': (el, d) => OL.barH(el, d, { aria: 'Top categories by GMV', max: 8, label: (r) => OL.cname(r.category), y: 'revenue', fmt: F.brl, ylab: 'GMV',
+    sel: () => P().cat, onClick: catClick, extra: (r) => [['Share of GMV', F.pct(r.share)], ['Orders', F.int(r.orders)]] }),
   // Sales
-  'c-rev-month': (el, d) => OL.barV(el, d, { aria: 'Monthly revenue bars', x: 'month', xlab: (r) => OL.mlabel(r.month), y: 'revenue', yfmt: F.brl, ylab: 'Revenue',
+  'c-rev-month': (el, d) => OL.barV(el, d, { aria: 'Monthly GMV bars', x: 'month', xlab: (r) => OL.mlabel(r.month), y: 'revenue', yfmt: F.brl, ylab: 'GMV',
     labels: false, color: (r) => (r.partial ? muted : C(0)), extra: (r) => [['Orders', F.int(r.orders)], ['MoM growth', r.growth == null ? '—' : F.sgn(r.growth)]] }),
-  'c-growth': (el, d) => OL.barV(el, d.filter((r) => r.growth != null), { aria: 'Month-over-month revenue growth', x: 'month', xlab: (r) => OL.mlabel(r.month),
-    y: 'growth', yfmt: F.pct0, vfmt: F.sgn, ylab: 'Growth', labels: false, color: (r) => (r.growth >= 0 ? ok : bad), extra: (r) => [['Revenue', F.brl2(r.revenue)]] }),
+  'c-growth': (el, d) => OL.barV(el, d.filter((r) => r.growth != null), { aria: 'Month-over-month GMV growth', x: 'month', xlab: (r) => OL.mlabel(r.month),
+    y: 'growth', yfmt: F.pct0, vfmt: F.sgn, ylab: 'Growth', labels: false, color: (r) => (r.growth >= 0 ? ok : bad), extra: (r) => [['GMV', F.brl2(r.revenue)]] }),
   'c-aov': (el, d) => OL.line(el, d.filter((r) => !r.partial), { aria: 'Average order value by month', yfmt: F.brl, zero: false, h: 220,
     series: [{ key: 'aov', label: 'Avg order value', fmt: F.brl2 }], extra: (r) => [['Orders', F.int(r.orders)]] }),
   'c-paymethod': (el, d) => OL.barH(el, d, { aria: 'Payment value by method', label: (r) => r.method, y: 'value', fmt: F.brl, ylab: 'Payment value',
@@ -762,21 +776,21 @@ const charts = {
     labels: false, extra: (r) => [['Share', F.pct(r.share)], ['Avg card value', r.avg_value == null ? '—' : F.brl2(r.avg_value)]] }),
   // Customers
   'c-map-cust': (el, d) => OL.tiles(el, d, { aria: 'Customers by state, tile map', y: 'customers', fmt: F.int, short: F.intS, ylab: 'Customers',
-    sel: () => P().state, onClick: stateClick, extra: (r) => [['Revenue', F.brl2(r.revenue)], ['Avg order value', F.brl2(r.aov)]] }),
-  'c-state-rev': (el, d) => OL.barH(el, d, { aria: 'Revenue by customer state', label: (r) => r.state, y: 'revenue', fmt: F.brl, ylab: 'Revenue',
+    sel: () => P().state, onClick: stateClick, extra: (r) => [['GMV', F.brl2(r.revenue)], ['Avg order value', F.brl2(r.aov)]] }),
+  'c-state-rev': (el, d) => OL.barH(el, d, { aria: 'GMV by customer state', label: (r) => r.state, y: 'revenue', fmt: F.brl, ylab: 'GMV',
     sel: () => P().state, onClick: stateClick, extra: (r) => [['Orders', F.int(r.orders)], ['Customers', F.int(r.customers)]] }),
   'c-freq': (el, d) => OL.barV(el, d, { aria: 'Customers by number of orders', x: 'bucket', y: 'customers', yfmt: F.intS, vfmt: F.int, ylab: 'Customers',
     extra: (r) => [['Share', F.pct(r.share)]] }),
   'c-value': (el, d) => OL.barV(el, d, { aria: 'Customers by spend segment', x: 'segment', y: 'customers', yfmt: F.intS, vfmt: F.int, ylab: 'Customers',
-    extra: (r) => [['Share of customers', F.pct(r.customer_share)], ['Revenue', F.brl2(r.revenue)], ['Share of revenue', F.pct(r.revenue_share)]] }),
+    extra: (r) => [['Share of customers', F.pct(r.customer_share)], ['GMV', F.brl2(r.revenue)], ['Share of GMV', F.pct(r.revenue_share)]] }),
   // Products & sellers
-  'c-cat-rev': (el, d) => OL.barH(el, d, { aria: 'Revenue by category', max: 12, label: (r) => OL.cname(r.category), y: 'revenue', fmt: F.brl, ylab: 'Revenue',
+  'c-cat-rev': (el, d) => OL.barH(el, d, { aria: 'GMV by category', max: 12, label: (r) => OL.cname(r.category), y: 'revenue', fmt: F.brl, ylab: 'GMV',
     sel: () => P().cat, onClick: catClick, extra: (r) => [['Share', F.pct(r.share)], ['Cumulative share', F.pct(r.cum_share)]] }),
   'c-cat-items': (el, d) => OL.barH(el, d.slice().sort((a, b) => b.items - a.items), { aria: 'Items sold by category', max: 12, label: (r) => OL.cname(r.category),
     y: 'items', fmt: F.int, ylab: 'Items sold', sel: () => P().cat, onClick: catClick, color: () => C(1), extra: (r) => [['Orders', F.int(r.orders)]] }),
-  'c-sellers': (el, d) => OL.barH(el, d, { aria: 'Top sellers by revenue', label: (r) => r.seller + ' · ' + r.state, y: 'revenue', fmt: F.brl, ylab: 'Revenue',
-    color: () => C(2), extra: (r) => [['Items sold', F.int(r.items)], ['Share of revenue', F.pct(r.share)]] }),
-  'c-seller-states': (el, d) => OL.barH(el, d, { aria: 'Revenue by seller state', max: 8, label: (r) => r.state, y: 'revenue', fmt: F.brl, ylab: 'Revenue',
+  'c-sellers': (el, d) => OL.barH(el, d, { aria: 'Top sellers by GMV', label: (r) => r.seller + ' · ' + r.state, y: 'revenue', fmt: F.brl, ylab: 'GMV',
+    color: () => C(2), extra: (r) => [['Items sold', F.int(r.items)], ['Share of GMV', F.pct(r.share)]] }),
+  'c-seller-states': (el, d) => OL.barH(el, d, { aria: 'GMV by seller state', max: 8, label: (r) => r.state, y: 'revenue', fmt: F.brl, ylab: 'GMV',
     color: () => C(2), extra: (r) => [['Active sellers', F.int(r.sellers)]] }),
   // Delivery
   'c-est-act': (el, d) => OL.line(el, d.filter((r) => r.deliv_days != null && !r.partial), { aria: 'Actual versus estimated delivery days by month', yfmt: (v) => v + ' d',
@@ -868,7 +882,7 @@ dash.draw('t-cats', (tb) => {
     return rows;
   };
 
-  dash.calc('dow_hour', { inputs: IN, title: 'Orders by weekday and hour', description: 'Orders and revenue by purchase weekday and hour (local time of the timestamp).',
+  dash.calc('dow_hour', { inputs: IN, title: 'Orders by weekday and hour', description: 'Orders and GMV by purchase weekday and hour (local time of the timestamp).',
     fn: (orders, items) => OL.dowHour(OL.sel(orders, items, dash.params())) });
   dash.calc('review_delay', { inputs: IN, title: 'Review vs delivery delay', description: 'Average review score by days between actual and estimated delivery (negative = early). Days with fewer than 20 reviews are left blank.',
     fn: (orders, items) => OL.reviewDelay(OL.sel(orders, items, dash.params())) });
@@ -876,7 +890,7 @@ dash.draw('t-cats', (tb) => {
   // ---------- choropleth ----------
   let metric = 'revenue';
   const MET = {
-    revenue: { label: 'Revenue', fmt: F.brl2, short: F.brl },
+    revenue: { label: 'GMV', fmt: F.brl2, short: F.brl },
     orders: { label: 'Orders', fmt: F.int, short: F.intS },
     deliv_days: { label: 'Avg delivery', fmt: F.days, short: (v) => F.d1(v) + ' d' },
   };
@@ -900,7 +914,7 @@ dash.draw('t-cats', (tb) => {
       .classed('on-dark', (s) => by.has(s.state) && op(by.get(s.state)[metric]) > 0.6).text((s) => s.state);
     g.on('pointermove', (ev, s) => {
       const r = by.get(s.state);
-      t.show(ev, s.state, r ? [[m.label, m.fmt(r[metric])], ['Orders', F.int(r.orders)], ['Revenue', F.brl2(r.revenue)],
+      t.show(ev, s.state, r ? [[m.label, m.fmt(r[metric])], ['Orders', F.int(r.orders)], ['GMV', F.brl2(r.revenue)],
         ['Avg delivery', r.deliv_days == null ? '—' : F.days(r.deliv_days)], ['Late rate', r.late_rate == null ? '—' : F.pct(r.late_rate)]] : [['No orders', '']]);
     }).on('pointerleave', () => t.hide())
       .on('click', (ev, s) => { if (by.has(s.state)) setP({ state: sel === s.state ? '' : s.state }); });
@@ -930,7 +944,7 @@ dash.draw('t-cats', (tb) => {
     svg.append('g').selectAll('rect').data(rows).join('rect')
       .attr('x', (r) => left + r.hour * cw + 1).attr('y', (r) => top + DAYS.indexOf(r.day) * ch + 1).attr('width', Math.max(1, cw - 2)).attr('height', ch - 2).attr('rx', 3)
       .style('fill', dash.colors[0]).style('fill-opacity', (r) => 0.06 + 0.94 * (r.orders / max))
-      .on('pointermove', (ev, r) => t.show(ev, `${r.day} ${String(r.hour).padStart(2, '0')}:00–${String(r.hour).padStart(2, '0')}:59`, [['Orders', F.int(r.orders)], ['Revenue', F.brl2(r.revenue)]]))
+      .on('pointermove', (ev, r) => t.show(ev, `${r.day} ${String(r.hour).padStart(2, '0')}:00–${String(r.hour).padStart(2, '0')}:59`, [['Orders', F.int(r.orders)], ['GMV', F.brl2(r.revenue)]]))
       .on('pointerleave', () => t.hide());
   });
 
@@ -998,6 +1012,7 @@ dash.draw('t-cats', (tb) => {
     cells.on('pointermove', (ev, d) => t.show(ev, `${OL.mlong(d.r.cohort)} cohort · month ${d.k}`, [
       [d.k === 0 ? 'Second order in the same month' : 'Ordered again in month ' + d.k, F.pct(d.v)],
       ['Customers', F.int(Math.round(d.v * d.r.customers)) + ' of ' + F.int(d.r.customers)],
+      ...(d.k === 0 && d.v > 0 ? [['Same day as the first order only', F.pct(d.r.m0_same_day_only / d.v) + ' of them']] : []),
       ...(d.r.greyed ? [['Note', d.r.customers < cfg.min_cohort ? 'small cohort' : 'launch period']] : [])]))
       .on('pointerleave', () => t.hide());
     const side3 = (r) => [r.repeat_90d == null ? '' : F.pct(r.repeat_90d), r.repeat_180d == null ? '' : F.pct(r.repeat_180d),
@@ -1005,13 +1020,55 @@ dash.draw('t-cats', (tb) => {
     g.selectAll('.ol-co-s').data((r) => side3(r).map((s, j) => ({ s, j, r }))).join('text').attr('class', 'ol-co-v ol-co-s')
       .attr('x', (d) => sx(d.j) - 4).attr('y', rh / 2).attr('dy', '0.32em').attr('text-anchor', 'end').text((d) => d.s);
     const end = rows[0].observed_until;
+    const m0All = d3.sum(rows, (r) => (r.m0 == null ? 0 : r.m0 * r.customers)), m0Same = d3.sum(rows, (r) => (r.m0_same_day_only == null ? 0 : r.m0_same_day_only * r.customers));
     const lg = document.createElement('div'); lg.className = 'ol-legend ol-co-legend';
     const a = document.createElement('span'); a.textContent = '0%';
     const bar = document.createElement('i'); bar.style.background = `linear-gradient(90deg, color-mix(in srgb, ${col} 8%, transparent), ${col})`;
     const b = document.createElement('span'); b.textContent = F.pct0(CAP) + '+';
     const n = document.createElement('span'); n.className = 'ol-co-key';
-    n.textContent = `Colour scale 0 to ${F.pct0(CAP)}. Grey rows: under ${F.int(cfg.min_cohort)} customers or before ${OL.mlong(cfg.grey_before)}. Blank: not observable yet (last delivered purchase ${dayLabel(end)}). Days to 2nd shows — for cohorts observed for under ${cfg.median_min_observed_days} days, whose short history would bias the median low.`;
+    n.textContent = `Colour scale 0 to ${F.pct0(CAP)}. Grey rows: under ${F.int(cfg.min_cohort)} customers or before ${OL.mlong(cfg.grey_before)}. Blank: not observable yet (last delivered purchase ${dayLabel(end)}). M0: ${m0All ? F.pct0(m0Same / m0All) : '—'} of these customers only ordered again on the same day as their first order (likely split checkouts), so 90 d, 180 d and days to 2nd count a second order only on a different day. Days to 2nd shows — for cohorts observed for under ${cfg.median_min_observed_days} days, whose short history would bias the median low.`;
     lg.append(a, bar, b, n); el.append(lg);
+  });
+
+  // ---------- Overview findings cards: observation → metric → implication → action → caveat ----------
+  // Every number comes from the engine under the current filters (kpis, states); thresholds from
+  // findings_config in data/eda_summary.json. src/validate.py checks the default-view values.
+  dash.draw('ov-findings', (el) => {
+    const k = OL.get(el, 'kpis'), st = OL.get(el, 'states'), eda = OL.get(el, 'eda_summary');
+    if (!k || !st || !eda) return;
+    const K = k[0], cfg = eda.findings_config;
+    const pick = st.filter((r) => r.orders >= cfg.min_state_orders && r.late_rate != null).sort((a, b) => b.late_rate - a.late_rate);
+    const w = pick[0];
+    const t = (s) => document.createTextNode(s), b = (s) => { const x = document.createElement('b'); x.textContent = s; return x; };
+    const cards = [];
+    if (K.repeat_rate_any) cards.push({ area: 'Customers', kind: 'Descriptive', title: 'Repeat buying is lower than it looks',
+      rows: [['Observation', [b(F.pct0(K.same_day_only_share)), t(' of customers with two or more orders placed every extra order on the same day as their first.')]],
+        ['Metric', [t('Repeat customers: '), b(F.pct2(K.repeat_rate)), t(' with a 2nd order on a different day, vs '), b(F.pct(K.repeat_rate_any)), t(' counting same-day orders.')]],
+        ['Implication', [t('Same-day second orders look like split checkouts, not loyalty. Retention is lower than the raw count suggests.')]],
+        ['Action', [t('Track repeat buying on the different-day rule, and test a post-delivery offer aimed at the first-to-second purchase.')]],
+        ['Caveat', [t("Order timestamps can't prove intent: some same-day orders may be real return visits.")]]] });
+    if (w && K.late_rate != null) cards.push({ area: 'Delivery', kind: 'Association', title: 'Late deliveries cluster in a few states',
+      rows: [['Observation', [b(w.state), t(` has the highest late rate among states with ${F.int(cfg.min_state_orders)}+ orders.`)]],
+        ['Metric', [b(F.pct(w.late_rate)), t(' late in ' + w.state + ' (' + F.int(w.orders) + ' orders) vs '), b(F.pct(K.late_rate)), t(' for the current selection.')]],
+        ['Implication', [t('Customers there are the most exposed to the review gap in the headline.')]],
+        ['Action', [t('Review carriers and the delivery estimate for the worst states first; set state-level on-time targets.')]],
+        ['Caveat', [t('Compares states, so the state filter is not applied. Distance and carrier coverage differ by state; the data has no carrier field.')]]] });
+    if (K.top_seller_share != null) cards.push({ area: 'Sellers', kind: 'Descriptive', title: 'A tenth of sellers carry most of the GMV',
+      rows: [['Observation', [t('The top 10% of the '), b(F.int(K.sellers)), t(' active sellers earn '), b(F.pct0(K.top_seller_share)), t(' of GMV.')]],
+        ['Metric', [t('Top-decile share of GMV (item price + freight) under the current filters.')]],
+        ['Implication', [t('Delivery and review performance of a small group of sellers moves the whole marketplace.')]],
+        ['Action', [t('Give the top decile account management, and track each seller\'s late rate with a minimum-order threshold (docs/04).')]],
+        ['Caveat', [t('GMV is not profit: commission and costs are not in the data.')]]] });
+    if (!cards.length) return OL.empty(el);
+    el.replaceChildren(...cards.map((c) => {
+      const a = document.createElement('article'); a.className = 'ol-find';
+      const h = document.createElement('p'); h.className = 'ol-find-tag'; h.append(t(c.area));
+      const kind = document.createElement('span'); kind.className = 'ol-find-kind'; kind.textContent = c.kind; h.append(kind);
+      const h3 = document.createElement('h3'); h3.textContent = c.title;
+      const dl = document.createElement('dl');
+      for (const [term, parts] of c.rows) { const dt = document.createElement('dt'); dt.textContent = term; const dd = document.createElement('dd'); dd.append(...parts); dl.append(dt, dd); }
+      a.append(h, h3, dl); return a;
+    }));
   });
 
   // ---------- CSV export ----------

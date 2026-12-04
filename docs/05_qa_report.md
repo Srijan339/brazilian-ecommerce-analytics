@@ -140,3 +140,33 @@ Tested 2026-12-04. Browsers actually run: the Claude desktop browser pane (Chrom
 | P2-16 | Cohort settings defined once (`COHORT_CONFIG` → `eda_summary.json` → dashboard, legend, validate.py) | No copies in JS/HTML | `OL.COHORT` removed; legend reads "under 300 customers or before Jan 2017 … 180 days" from the config | ✅ Pass | code + browser | — |
 | P2-17 | validate.py checks greyed rows and that validation.json's config matches | Pass; fails if config changes in the shipped data | 1041/1041; with `min_cohort` set to 200 in `docs/data/eda_summary.json`: SP Jan 2017 (277 customers) greyed flag mismatches, exit 1; file restored | ✅ Pass | console | — |
 | P2-18 | Automated engine check `node src/screenshots.mjs --engine` | Serves docs/, dumps engine numbers headless, runs validate.py --engine | Headless Edge, 8 s, 1041/1041, exit 0 | ✅ Pass | console | Chromium only |
+
+## 5.11 Definition change: repeat customer (round 3)
+
+| Field | Detail |
+|---|---|
+| Metric | Repeat customer rate (customer level) and orders from repeat customers (order level); also the cohort 90/180-day repeat rates and days to second order |
+| Old definition | Customer with any 2+ delivered orders |
+| New definition (primary) | Customer with delivered orders on **2+ different purchase days** |
+| Old value → new value | Repeat customer rate **3.00% → 2.16%**; orders from repeat customers **6.14% → 4.48%**; customers with a second order 2,801 → 2,015; median 180-day cohort repeat rate 3.15% → 1.88%; median days to second order 43 → 106 (cohorts observed ≥ 180 days) |
+| Reason | 71.0% of second orders in the first-order month were placed on the same day as the first, and 68.2% within one hour. These are most likely split checkouts, not return visits (docs/07 §7.5) |
+| Evidence | `reports/eda_summary.json` `cohorts.m0_second_same_day_share`, `m0_second_within_1h_share`; `reports/validation.json` `reference_delivered_all_months.repeat_customer_rate_distinct_days` / `_any_order` |
+| Old check kept | `repeat_customer_rate_any_order` = 0.03 and `repeat_order_share_any_order` = 0.0614 stay in validation.json. validate.py checks them from the raw CSVs, the shipped JSON and the browser engine (secondary metric, shown as "incl. same-day orders") |
+| Other §5.1 values | Unchanged (GMV, orders, customers, AOV, delivery, late rate, reviews, payments, categories, slice) |
+
+## 5.12 Round 3, phase 3: executive Overview and GMV labelling
+
+Tested 2026-12-04 by serving `docs/`. Browsers actually run: headless Edge via `src/screenshots.mjs` at 1440 px and 390 px (mobile emulation), and the Claude desktop browser pane (Chromium) for filter interactions. No non-Chromium browser was run.
+
+| ID | Test | Expected | Actual | Status | Evidence | Open issue |
+|---|---|---|---|---|---|---|
+| P3-1 | `node src/screenshots.mjs --engine` (raw CSVs, shipped JSON, browser engine; both repeat definitions, overview findings, cohorts with M0 same-day counts) | All equal | 1201/1201 checks; config 6, raw 413, extract 377, engine 405 | ✅ Pass | console | — |
+| P3-2 | Overview KPI row: GMV, orders, unique customers, AOV, repeat customers, on-time | 6 cards, default values match validation.json | R$15.42M · 96,478 · 93,358 · R$159.83 · 2.16% (3.0% incl. same-day) · 93.2% | ✅ Pass | screenshot (1440 dark and light) | — |
+| P3-3 | Headline finding | Gap and both averages from the engine | "Late orders are rated 2.02 stars lower"; 2.27 vs 4.29; 6.8% of deliveries, 32.5% of 1–2★ reviews | ✅ Pass | screenshot | Hero white-on-gradient contrast fails WCAG AA (known; Phase 4) |
+| P3-4 | Findings cards follow filters | Numbers change with filters | health_beauty × RJ: repeat 1.09% vs 2.0%, 44% same-day only; headline gap 2.32 | ✅ Pass | browser | — |
+| P3-5 | Empty selection (pc_gamer × AC × Sep–Oct 2016) | No errors; empty states | Findings show "No orders match these filters."; KPIs and headline show "—" | ✅ Pass | browser | The headline reads "rated — stars lower"; Phase 5 to polish |
+| P3-6 | GMV label wherever item price + freight is shown (KPIs, chart titles, tooltips, map toggle, table header, definitions); values unchanged | GMV wording, same numbers | Pass; payment chart renamed "Payment value by method" (it is not GMV) | ✅ Pass | code + screenshot | Data keys and CSV columns are still named `revenue` |
+| P3-7 | Mobile 390 px | No overflow; KPI values fit | First capture clipped the GMV value (the old hero-card font rule won); fixed and re-captured | ✅ Pass after fix | screenshot | — |
+| P3-8 | Console errors (load, filter, empty state) | None | None | ✅ Pass | browser | — |
+| P3-9 | 768 px tablet, keyboard-only, print | — | Not run in this phase | ⚪ Not tested | — | Phase 4/5 |
+| P3-10 | Claude artifact | — | Frozen by decision | ⚪ Not tested | — | Sync decided at the end |

@@ -71,7 +71,7 @@
   function schedule() { if (!queued) { queued = true; setTimeout(() => { queued = false; render(); }, 0); } }
 
   // ---- count-up for KPI figures: on first show and whenever a filter changes the value ----
-  const NUMERIC = new Set(['brl', 'brl2', 'int', 'intS', 'pct', 'pct0', 'd1', 'd2', 'sgn']);
+  const NUMERIC = new Set(['brl', 'brl2', 'int', 'intS', 'pct', 'pct2', 'pct0', 'd1', 'd2', 'sgn']);
   function countUp(el, from, to, f) {
     if (el._raf) cancelAnimationFrame(el._raf);
     const t0 = performance.now(), dur = 700;

@@ -5,15 +5,15 @@ const IN = ['orders', 'items'];
 // ---------- calculations: each re-runs when its inputs or the page filters change ----------
 dash.calc('dims', { inputs: IN, title: 'Filter choices', description: 'Months, categories and customer states found in the data.',
   fn: (orders, items) => OL.dims(orders, items) });
-dash.calc('kpis', { inputs: IN, title: 'Headline KPIs', description: 'All headline figures for the current filters. Revenue = item price + freight of in-scope items.',
+dash.calc('kpis', { inputs: IN, title: 'Headline KPIs', description: 'All headline figures for the current filters. GMV = item price + freight of in-scope items.',
   fn: (orders, items) => OL.kpis(OL.sel(orders, items, dash.params())) });
-dash.calc('monthly', { inputs: IN, title: 'Monthly trend', description: 'Revenue, orders, delivery and reviews by purchase month.',
+dash.calc('monthly', { inputs: IN, title: 'Monthly trend', description: 'GMV, orders, delivery and reviews by purchase month.',
   fn: (orders, items) => OL.monthly(OL.sel(orders, items, dash.params())) });
 dash.calc('status', { inputs: IN, title: 'Orders by status', description: 'Order count per status; ignores the order-status filter.',
   fn: (orders, items) => OL.status(OL.sel(orders, items, dash.params(), 'scope')) });
-dash.calc('categories', { inputs: IN, title: 'Categories', description: 'Revenue, items, orders and average review per product category; ignores the category filter so all categories stay comparable.',
+dash.calc('categories', { inputs: IN, title: 'Categories', description: 'GMV, items, orders and average review per product category; ignores the category filter so all categories stay comparable.',
   fn: (orders, items) => OL.categories(OL.sel(orders, items, dash.params(), 'cat')) });
-dash.calc('states', { inputs: IN, title: 'Customer states', description: 'Orders, revenue, customers, delivery and reviews per customer state; ignores the state filter.',
+dash.calc('states', { inputs: IN, title: 'Customer states', description: 'Orders, GMV, customers, delivery and reviews per customer state; ignores the state filter.',
   fn: (orders, items) => OL.states(OL.sel(orders, items, dash.params(), 'state')) });
 dash.calc('payments', { inputs: IN, title: 'Payment methods', description: 'Payment value and orders per payment type (an order can use several).',
   fn: (orders, items) => OL.payments(OL.sel(orders, items, dash.params())) });
@@ -29,9 +29,9 @@ dash.calc('delay', { inputs: IN, title: 'Delivery vs estimate', description: 'De
   fn: (orders, items) => OL.delay(OL.sel(orders, items, dash.params())) });
 dash.calc('reviews', { inputs: IN, title: 'Review scores', description: 'Orders by review score (latest review per order).',
   fn: (orders, items) => OL.reviews(OL.sel(orders, items, dash.params())) });
-dash.calc('sellers_top', { inputs: IN, title: 'Top sellers', description: 'Ten sellers with the most revenue (anonymised ids).',
+dash.calc('sellers_top', { inputs: IN, title: 'Top sellers', description: 'Ten sellers with the most GMV (anonymised ids).',
   fn: (orders, items) => OL.sellersTop(OL.sel(orders, items, dash.params())) });
-dash.calc('seller_states', { inputs: IN, title: 'Seller states', description: 'Revenue and active sellers by seller state.',
+dash.calc('seller_states', { inputs: IN, title: 'Seller states', description: 'GMV and active sellers by seller state.',
   fn: (orders, items) => OL.sellerStates(OL.sel(orders, items, dash.params())) });
 
 // ---------- tabs ----------
@@ -107,18 +107,18 @@ const C = (i) => dash.colors[i];
 const ok = 'var(--color-ok)', bad = 'var(--cds-chart-status-critical)', muted = 'var(--cds-chart-muted)';
 const charts = {
   // Overview
-  'c-trend': (el, d) => OL.line(el, d, { aria: 'Monthly revenue line chart', yfmt: F.brl,
-    series: [{ key: 'revenue', label: 'Revenue', fmt: F.brl2 }],
+  'c-trend': (el, d) => OL.line(el, d, { aria: 'Monthly GMV line chart', yfmt: F.brl,
+    series: [{ key: 'revenue', label: 'GMV', fmt: F.brl2 }],
     extra: (r) => [['Orders', F.int(r.orders)], ['Avg order value', F.brl2(r.aov)]] }),
   'c-status': (el, d) => OL.barH(el, d, { aria: 'Orders by status', label: (r) => OL.cname(r.status), y: 'orders', fmt: F.int, ylab: 'Orders',
     extra: (r) => [['Share', F.pct(r.share)]] }),
-  'c-topcat': (el, d) => OL.barH(el, d, { aria: 'Top categories by revenue', max: 8, label: (r) => OL.cname(r.category), y: 'revenue', fmt: F.brl, ylab: 'Revenue',
-    sel: () => P().cat, onClick: catClick, extra: (r) => [['Share of revenue', F.pct(r.share)], ['Orders', F.int(r.orders)]] }),
+  'c-topcat': (el, d) => OL.barH(el, d, { aria: 'Top categories by GMV', max: 8, label: (r) => OL.cname(r.category), y: 'revenue', fmt: F.brl, ylab: 'GMV',
+    sel: () => P().cat, onClick: catClick, extra: (r) => [['Share of GMV', F.pct(r.share)], ['Orders', F.int(r.orders)]] }),
   // Sales
-  'c-rev-month': (el, d) => OL.barV(el, d, { aria: 'Monthly revenue bars', x: 'month', xlab: (r) => OL.mlabel(r.month), y: 'revenue', yfmt: F.brl, ylab: 'Revenue',
+  'c-rev-month': (el, d) => OL.barV(el, d, { aria: 'Monthly GMV bars', x: 'month', xlab: (r) => OL.mlabel(r.month), y: 'revenue', yfmt: F.brl, ylab: 'GMV',
     labels: false, color: (r) => (r.partial ? muted : C(0)), extra: (r) => [['Orders', F.int(r.orders)], ['MoM growth', r.growth == null ? '—' : F.sgn(r.growth)]] }),
-  'c-growth': (el, d) => OL.barV(el, d.filter((r) => r.growth != null), { aria: 'Month-over-month revenue growth', x: 'month', xlab: (r) => OL.mlabel(r.month),
-    y: 'growth', yfmt: F.pct0, vfmt: F.sgn, ylab: 'Growth', labels: false, color: (r) => (r.growth >= 0 ? ok : bad), extra: (r) => [['Revenue', F.brl2(r.revenue)]] }),
+  'c-growth': (el, d) => OL.barV(el, d.filter((r) => r.growth != null), { aria: 'Month-over-month GMV growth', x: 'month', xlab: (r) => OL.mlabel(r.month),
+    y: 'growth', yfmt: F.pct0, vfmt: F.sgn, ylab: 'Growth', labels: false, color: (r) => (r.growth >= 0 ? ok : bad), extra: (r) => [['GMV', F.brl2(r.revenue)]] }),
   'c-aov': (el, d) => OL.line(el, d.filter((r) => !r.partial), { aria: 'Average order value by month', yfmt: F.brl, zero: false, h: 220,
     series: [{ key: 'aov', label: 'Avg order value', fmt: F.brl2 }], extra: (r) => [['Orders', F.int(r.orders)]] }),
   'c-paymethod': (el, d) => OL.barH(el, d, { aria: 'Payment value by method', label: (r) => r.method, y: 'value', fmt: F.brl, ylab: 'Payment value',
@@ -127,21 +127,21 @@ const charts = {
     labels: false, extra: (r) => [['Share', F.pct(r.share)], ['Avg card value', r.avg_value == null ? '—' : F.brl2(r.avg_value)]] }),
   // Customers
   'c-map-cust': (el, d) => OL.tiles(el, d, { aria: 'Customers by state, tile map', y: 'customers', fmt: F.int, short: F.intS, ylab: 'Customers',
-    sel: () => P().state, onClick: stateClick, extra: (r) => [['Revenue', F.brl2(r.revenue)], ['Avg order value', F.brl2(r.aov)]] }),
-  'c-state-rev': (el, d) => OL.barH(el, d, { aria: 'Revenue by customer state', label: (r) => r.state, y: 'revenue', fmt: F.brl, ylab: 'Revenue',
+    sel: () => P().state, onClick: stateClick, extra: (r) => [['GMV', F.brl2(r.revenue)], ['Avg order value', F.brl2(r.aov)]] }),
+  'c-state-rev': (el, d) => OL.barH(el, d, { aria: 'GMV by customer state', label: (r) => r.state, y: 'revenue', fmt: F.brl, ylab: 'GMV',
     sel: () => P().state, onClick: stateClick, extra: (r) => [['Orders', F.int(r.orders)], ['Customers', F.int(r.customers)]] }),
   'c-freq': (el, d) => OL.barV(el, d, { aria: 'Customers by number of orders', x: 'bucket', y: 'customers', yfmt: F.intS, vfmt: F.int, ylab: 'Customers',
     extra: (r) => [['Share', F.pct(r.share)]] }),
   'c-value': (el, d) => OL.barV(el, d, { aria: 'Customers by spend segment', x: 'segment', y: 'customers', yfmt: F.intS, vfmt: F.int, ylab: 'Customers',
-    extra: (r) => [['Share of customers', F.pct(r.customer_share)], ['Revenue', F.brl2(r.revenue)], ['Share of revenue', F.pct(r.revenue_share)]] }),
+    extra: (r) => [['Share of customers', F.pct(r.customer_share)], ['GMV', F.brl2(r.revenue)], ['Share of GMV', F.pct(r.revenue_share)]] }),
   // Products & sellers
-  'c-cat-rev': (el, d) => OL.barH(el, d, { aria: 'Revenue by category', max: 12, label: (r) => OL.cname(r.category), y: 'revenue', fmt: F.brl, ylab: 'Revenue',
+  'c-cat-rev': (el, d) => OL.barH(el, d, { aria: 'GMV by category', max: 12, label: (r) => OL.cname(r.category), y: 'revenue', fmt: F.brl, ylab: 'GMV',
     sel: () => P().cat, onClick: catClick, extra: (r) => [['Share', F.pct(r.share)], ['Cumulative share', F.pct(r.cum_share)]] }),
   'c-cat-items': (el, d) => OL.barH(el, d.slice().sort((a, b) => b.items - a.items), { aria: 'Items sold by category', max: 12, label: (r) => OL.cname(r.category),
     y: 'items', fmt: F.int, ylab: 'Items sold', sel: () => P().cat, onClick: catClick, color: () => C(1), extra: (r) => [['Orders', F.int(r.orders)]] }),
-  'c-sellers': (el, d) => OL.barH(el, d, { aria: 'Top sellers by revenue', label: (r) => r.seller + ' · ' + r.state, y: 'revenue', fmt: F.brl, ylab: 'Revenue',
-    color: () => C(2), extra: (r) => [['Items sold', F.int(r.items)], ['Share of revenue', F.pct(r.share)]] }),
-  'c-seller-states': (el, d) => OL.barH(el, d, { aria: 'Revenue by seller state', max: 8, label: (r) => r.state, y: 'revenue', fmt: F.brl, ylab: 'Revenue',
+  'c-sellers': (el, d) => OL.barH(el, d, { aria: 'Top sellers by GMV', label: (r) => r.seller + ' · ' + r.state, y: 'revenue', fmt: F.brl, ylab: 'GMV',
+    color: () => C(2), extra: (r) => [['Items sold', F.int(r.items)], ['Share of GMV', F.pct(r.share)]] }),
+  'c-seller-states': (el, d) => OL.barH(el, d, { aria: 'GMV by seller state', max: 8, label: (r) => r.state, y: 'revenue', fmt: F.brl, ylab: 'GMV',
     color: () => C(2), extra: (r) => [['Active sellers', F.int(r.sellers)]] }),
   // Delivery
   'c-est-act': (el, d) => OL.line(el, d.filter((r) => r.deliv_days != null && !r.partial), { aria: 'Actual versus estimated delivery days by month', yfmt: (v) => v + ' d',

@@ -24,7 +24,10 @@
     "avg_delivery_days": 12.56,
     "late_rate": 0.0677,
     "avg_review": 4.156,
-    "repeat_customer_rate": 0.03,
+    "repeat_customer_rate_distinct_days": 0.0216,
+    "repeat_customer_rate_any_order": 0.03,
+    "repeat_order_share_distinct_days": 0.0448,
+    "repeat_order_share_any_order": 0.0614,
     "avg_estimated_days": 23.74,
     "avg_delay_when_late": 11.3,
     "review_late": 2.27,
@@ -82,7 +85,7 @@
     "items.csv": 112650
   },
   "cohorts": {
-    "definition": "Customer cohorts by month of first DELIVERED order (customer_unique_id).\n\nd: delivered orders with customer_unique_id, customer_state, purchase_month, order_purchase_timestamp.\nCell k: customers of the cohort with another delivered order in calendar month cohort+k\n(k = 0 means a second delivered order in the cohort month itself). A cell is right-censored\n(None) when cohort+k is after the month of the last delivered purchase. 90/180-day repeat\ncounts are None when the cohort's last day + window is after that date. The median days to the\nsecond order is None unless the cohort's last day + median_min_observed_days is on or before that date.\nstate: keep customers whose FIRST delivered order went to this customer state.",
+    "definition": "Customer cohorts by month of first DELIVERED order (customer_unique_id).\n\nd: delivered orders with customer_unique_id, customer_state, purchase_month, order_purchase_timestamp.\nCell k: customers of the cohort with another delivered order in calendar month cohort+k\n(k = 0 means a second delivered order in the cohort month itself; m0_same_day_only counts the M0\ncustomers whose extra orders that month were all on the first-order day). A cell is right-censored\n(None) when cohort+k is after the month of the last delivered purchase. 90/180-day repeat\ncounts are None when the cohort's last day + window is after that date. \"Second order\" (90/180-day\nrates, days to second order) is the first delivered order on a DIFFERENT purchase day from the\nfirst order: same-day second orders are mostly split checkouts. The median days to the\nsecond order is None unless the cohort's last day + median_min_observed_days is on or before that date.\nstate: keep customers whose FIRST delivered order went to this customer state.",
     "config": {
       "max_k": 12,
       "min_cohort": 300,
@@ -135,6 +138,7 @@
           "repeat_180d": 0,
           "rate_90d": 0.0,
           "rate_180d": 0.0,
+          "m0_same_day_only": 0,
           "second_orders": 0,
           "median_days_to_second": null,
           "greyed": true
@@ -172,12 +176,13 @@
             0.003817,
             0.0
           ],
-          "repeat_90d": 3,
-          "repeat_180d": 3,
-          "rate_90d": 0.01145,
-          "rate_180d": 0.01145,
-          "second_orders": 12,
-          "median_days_to_second": 378.5,
+          "repeat_90d": 1,
+          "repeat_180d": 1,
+          "rate_90d": 0.003817,
+          "rate_180d": 0.003817,
+          "m0_same_day_only": 2,
+          "second_orders": 10,
+          "median_days_to_second": 426.5,
           "greyed": true
         },
         {
@@ -217,6 +222,7 @@
           "repeat_180d": 1,
           "rate_90d": 1.0,
           "rate_180d": 1.0,
+          "m0_same_day_only": 0,
           "second_orders": 1,
           "median_days_to_second": 13.0,
           "greyed": true
@@ -254,12 +260,13 @@
             0.001395,
             0.006974
           ],
-          "repeat_90d": 26,
-          "repeat_180d": 32,
-          "rate_90d": 0.036262,
-          "rate_180d": 0.04463,
-          "second_orders": 52,
-          "median_days_to_second": 77.0,
+          "repeat_90d": 6,
+          "repeat_180d": 12,
+          "rate_90d": 0.008368,
+          "rate_180d": 0.016736,
+          "m0_same_day_only": 21,
+          "second_orders": 32,
+          "median_days_to_second": 307.5,
           "greyed": false
         },
         {
@@ -295,12 +302,13 @@
             0.003071,
             0.001229
           ],
-          "repeat_90d": 28,
-          "repeat_180d": 40,
-          "rate_90d": 0.017199,
-          "rate_180d": 0.02457,
-          "second_orders": 66,
-          "median_days_to_second": 114.5,
+          "repeat_90d": 15,
+          "repeat_180d": 27,
+          "rate_90d": 0.009214,
+          "rate_180d": 0.016585,
+          "m0_same_day_only": 13,
+          "second_orders": 53,
+          "median_days_to_second": 175.0,
           "greyed": false
         },
         {
@@ -336,12 +344,13 @@
             0.001199,
             0.001998
           ],
-          "repeat_90d": 62,
-          "repeat_180d": 75,
-          "rate_90d": 0.02477,
-          "rate_180d": 0.029964,
-          "second_orders": 121,
-          "median_days_to_second": 83.0,
+          "repeat_90d": 32,
+          "repeat_180d": 45,
+          "rate_90d": 0.012785,
+          "rate_180d": 0.017978,
+          "m0_same_day_only": 32,
+          "second_orders": 91,
+          "median_days_to_second": 181.0,
           "greyed": false
         },
         {
@@ -377,12 +386,13 @@
             0.000887,
             0.000443
           ],
-          "repeat_90d": 48,
-          "repeat_180d": 63,
-          "rate_90d": 0.021277,
-          "rate_180d": 0.027926,
-          "second_orders": 102,
-          "median_days_to_second": 129.0,
+          "repeat_90d": 30,
+          "repeat_180d": 45,
+          "rate_90d": 0.013298,
+          "rate_180d": 0.019947,
+          "m0_same_day_only": 18,
+          "second_orders": 84,
+          "median_days_to_second": 165.5,
           "greyed": false
         },
         {
@@ -418,12 +428,13 @@
             0.003477,
             0.002318
           ],
-          "repeat_90d": 98,
-          "repeat_180d": 123,
-          "rate_90d": 0.028398,
-          "rate_180d": 0.035642,
-          "second_orders": 182,
-          "median_days_to_second": 70.0,
+          "repeat_90d": 55,
+          "repeat_180d": 81,
+          "rate_90d": 0.015937,
+          "rate_180d": 0.023471,
+          "m0_same_day_only": 44,
+          "second_orders": 141,
+          "median_days_to_second": 141.0,
           "greyed": false
         },
         {
@@ -459,12 +470,13 @@
             0.003622,
             0.001646
           ],
-          "repeat_90d": 86,
-          "repeat_180d": 112,
-          "rate_90d": 0.028317,
-          "rate_180d": 0.036878,
-          "second_orders": 161,
-          "median_days_to_second": 77.0,
+          "repeat_90d": 43,
+          "repeat_180d": 70,
+          "rate_90d": 0.014159,
+          "rate_180d": 0.023049,
+          "m0_same_day_only": 43,
+          "second_orders": 119,
+          "median_days_to_second": 161.0,
           "greyed": false
         },
         {
@@ -500,12 +512,13 @@
             0.002932,
             0.001333
           ],
-          "repeat_90d": 97,
-          "repeat_180d": 124,
-          "rate_90d": 0.025853,
-          "rate_180d": 0.033049,
-          "second_orders": 175,
-          "median_days_to_second": 58.0,
+          "repeat_90d": 49,
+          "repeat_180d": 77,
+          "rate_90d": 0.01306,
+          "rate_180d": 0.020522,
+          "m0_same_day_only": 50,
+          "second_orders": 129,
+          "median_days_to_second": 139.0,
           "greyed": false
         },
         {
@@ -541,12 +554,13 @@
             0.001972,
             0.001232
           ],
-          "repeat_90d": 112,
-          "repeat_180d": 150,
-          "rate_90d": 0.027607,
-          "rate_180d": 0.036973,
-          "second_orders": 191,
-          "median_days_to_second": 47.0,
+          "repeat_90d": 58,
+          "repeat_180d": 100,
+          "rate_90d": 0.014296,
+          "rate_180d": 0.024649,
+          "m0_same_day_only": 56,
+          "second_orders": 142,
+          "median_days_to_second": 120.5,
           "greyed": false
         },
         {
@@ -582,12 +596,13 @@
             0.000749,
             null
           ],
-          "repeat_90d": 114,
-          "repeat_180d": 143,
-          "rate_90d": 0.028472,
-          "rate_180d": 0.035714,
-          "second_orders": 180,
-          "median_days_to_second": 48.0,
+          "repeat_90d": 73,
+          "repeat_180d": 102,
+          "rate_90d": 0.018232,
+          "rate_180d": 0.025475,
+          "m0_same_day_only": 42,
+          "second_orders": 139,
+          "median_days_to_second": 85.0,
           "greyed": false
         },
         {
@@ -623,12 +638,13 @@
             null,
             null
           ],
-          "repeat_90d": 97,
-          "repeat_180d": 119,
-          "rate_90d": 0.022412,
-          "rate_180d": 0.027495,
-          "second_orders": 160,
-          "median_days_to_second": 35.0,
+          "repeat_90d": 55,
+          "repeat_180d": 78,
+          "rate_90d": 0.012708,
+          "rate_180d": 0.018022,
+          "m0_same_day_only": 42,
+          "second_orders": 119,
+          "median_days_to_second": 108.0,
           "greyed": false
         },
         {
@@ -664,12 +680,13 @@
             null,
             null
           ],
-          "repeat_90d": 164,
-          "repeat_180d": 198,
-          "rate_90d": 0.023229,
-          "rate_180d": 0.028045,
-          "second_orders": 223,
-          "median_days_to_second": 17.0,
+          "repeat_90d": 94,
+          "repeat_180d": 128,
+          "rate_90d": 0.013314,
+          "rate_180d": 0.01813,
+          "m0_same_day_only": 72,
+          "second_orders": 154,
+          "median_days_to_second": 60.5,
           "greyed": false
         },
         {
@@ -705,12 +722,13 @@
             null,
             null
           ],
-          "repeat_90d": 92,
-          "repeat_180d": 127,
-          "rate_90d": 0.017235,
-          "rate_180d": 0.023792,
-          "second_orders": 139,
-          "median_days_to_second": 55.0,
+          "repeat_90d": 54,
+          "repeat_180d": 89,
+          "rate_90d": 0.010116,
+          "rate_180d": 0.016673,
+          "m0_same_day_only": 39,
+          "second_orders": 102,
+          "median_days_to_second": 82.5,
           "greyed": false
         },
         {
@@ -746,12 +764,13 @@
             null,
             null
           ],
-          "repeat_90d": 149,
-          "repeat_180d": 187,
-          "rate_90d": 0.021777,
-          "rate_180d": 0.027331,
-          "second_orders": 208,
-          "median_days_to_second": 29.0,
+          "repeat_90d": 82,
+          "repeat_180d": 121,
+          "rate_90d": 0.011985,
+          "rate_180d": 0.017685,
+          "m0_same_day_only": 67,
+          "second_orders": 142,
+          "median_days_to_second": 73.0,
           "greyed": false
         },
         {
@@ -787,12 +806,13 @@
             null,
             null
           ],
-          "repeat_90d": 188,
-          "repeat_180d": 232,
-          "rate_90d": 0.029898,
-          "rate_180d": 0.036896,
-          "second_orders": 236,
-          "median_days_to_second": 1.0,
+          "repeat_90d": 78,
+          "repeat_180d": 123,
+          "rate_90d": 0.012405,
+          "rate_180d": 0.019561,
+          "m0_same_day_only": 115,
+          "second_orders": 127,
+          "median_days_to_second": 69.0,
           "greyed": false
         },
         {
@@ -828,11 +848,12 @@
             null,
             null
           ],
-          "repeat_90d": 134,
+          "repeat_90d": 73,
           "repeat_180d": null,
-          "rate_90d": 0.019782,
+          "rate_90d": 0.010776,
           "rate_180d": null,
-          "second_orders": 162,
+          "m0_same_day_only": 62,
+          "second_orders": 101,
           "median_days_to_second": null,
           "greyed": false
         },
@@ -869,11 +890,12 @@
             null,
             null
           ],
-          "repeat_90d": 112,
+          "repeat_90d": 91,
           "repeat_180d": null,
-          "rate_90d": 0.017016,
+          "rate_90d": 0.013826,
           "rate_180d": null,
-          "second_orders": 129,
+          "m0_same_day_only": 22,
+          "second_orders": 108,
           "median_days_to_second": null,
           "greyed": false
         },
@@ -910,11 +932,12 @@
             null,
             null
           ],
-          "repeat_90d": 105,
+          "repeat_90d": 88,
           "repeat_180d": null,
-          "rate_90d": 0.016139,
+          "rate_90d": 0.013526,
           "rate_180d": null,
-          "second_orders": 109,
+          "m0_same_day_only": 17,
+          "second_orders": 92,
           "median_days_to_second": null,
           "greyed": false
         },
@@ -955,7 +978,8 @@
           "repeat_180d": null,
           "rate_90d": null,
           "rate_180d": null,
-          "second_orders": 70,
+          "m0_same_day_only": 15,
+          "second_orders": 55,
           "median_days_to_second": null,
           "greyed": false
         },
@@ -996,7 +1020,8 @@
           "repeat_180d": null,
           "rate_90d": null,
           "rate_180d": null,
-          "second_orders": 88,
+          "m0_same_day_only": 36,
+          "second_orders": 52,
           "median_days_to_second": null,
           "greyed": false
         },
@@ -1037,14 +1062,17 @@
           "repeat_180d": null,
           "rate_90d": null,
           "rate_180d": null,
-          "second_orders": 34,
+          "m0_same_day_only": 12,
+          "second_orders": 22,
           "median_days_to_second": null,
           "greyed": false
         }
       ],
-      "second_orders": 2801,
-      "median_days_to_second": 43.0,
-      "second_same_month_share": 0.417
+      "second_orders": 2015,
+      "median_days_to_second": 106.0,
+      "second_same_month_share": 0.1727,
+      "m0_repeaters": 1168,
+      "m0_same_day_only": 820
     },
     "state_SP": {
       "end_date": "2018-08-29",
@@ -1087,6 +1115,7 @@
           "repeat_180d": 0,
           "rate_90d": 0.0,
           "rate_180d": 0.0,
+          "m0_same_day_only": 0,
           "second_orders": 0,
           "median_days_to_second": null,
           "greyed": true
@@ -1124,12 +1153,13 @@
             0.01087,
             0.0
           ],
-          "repeat_90d": 1,
-          "repeat_180d": 1,
-          "rate_90d": 0.01087,
-          "rate_180d": 0.01087,
-          "second_orders": 4,
-          "median_days_to_second": 271.0,
+          "repeat_90d": 0,
+          "repeat_180d": 0,
+          "rate_90d": 0.0,
+          "rate_180d": 0.0,
+          "m0_same_day_only": 1,
+          "second_orders": 3,
+          "median_days_to_second": 359.0,
           "greyed": true
         },
         {
@@ -1165,12 +1195,13 @@
             0.0,
             0.00361
           ],
-          "repeat_90d": 7,
-          "repeat_180d": 9,
-          "rate_90d": 0.025271,
-          "rate_180d": 0.032491,
-          "second_orders": 15,
-          "median_days_to_second": 111.0,
+          "repeat_90d": 2,
+          "repeat_180d": 4,
+          "rate_90d": 0.00722,
+          "rate_180d": 0.01444,
+          "m0_same_day_only": 5,
+          "second_orders": 10,
+          "median_days_to_second": 271.5,
           "greyed": true
         },
         {
@@ -1206,12 +1237,13 @@
             0.001689,
             0.001689
           ],
-          "repeat_90d": 11,
-          "repeat_180d": 16,
-          "rate_90d": 0.018581,
-          "rate_180d": 0.027027,
-          "second_orders": 24,
-          "median_days_to_second": 105.0,
+          "repeat_90d": 6,
+          "repeat_180d": 11,
+          "rate_90d": 0.010135,
+          "rate_180d": 0.018581,
+          "m0_same_day_only": 5,
+          "second_orders": 19,
+          "median_days_to_second": 129.0,
           "greyed": false
         },
         {
@@ -1247,12 +1279,13 @@
             0.001054,
             0.001054
           ],
-          "repeat_90d": 30,
-          "repeat_180d": 37,
-          "rate_90d": 0.031612,
-          "rate_180d": 0.038988,
-          "second_orders": 55,
-          "median_days_to_second": 78.0,
+          "repeat_90d": 18,
+          "repeat_180d": 25,
+          "rate_90d": 0.018967,
+          "rate_180d": 0.026344,
+          "m0_same_day_only": 13,
+          "second_orders": 43,
+          "median_days_to_second": 116.0,
           "greyed": false
         },
         {
@@ -1288,12 +1321,13 @@
             0.0,
             0.001178
           ],
-          "repeat_90d": 17,
-          "repeat_180d": 23,
-          "rate_90d": 0.020024,
-          "rate_180d": 0.027091,
-          "second_orders": 35,
-          "median_days_to_second": 129.0,
+          "repeat_90d": 9,
+          "repeat_180d": 15,
+          "rate_90d": 0.010601,
+          "rate_180d": 0.017668,
+          "m0_same_day_only": 8,
+          "second_orders": 27,
+          "median_days_to_second": 151.0,
           "greyed": false
         },
         {
@@ -1329,12 +1363,13 @@
             0.003012,
             0.003012
           ],
-          "repeat_90d": 38,
-          "repeat_180d": 49,
-          "rate_90d": 0.028614,
-          "rate_180d": 0.036898,
-          "second_orders": 71,
-          "median_days_to_second": 69.0,
+          "repeat_90d": 24,
+          "repeat_180d": 35,
+          "rate_90d": 0.018072,
+          "rate_180d": 0.026355,
+          "m0_same_day_only": 15,
+          "second_orders": 57,
+          "median_days_to_second": 124.0,
           "greyed": false
         },
         {
@@ -1370,12 +1405,13 @@
             0.00565,
             0.001614
           ],
-          "repeat_90d": 32,
-          "repeat_180d": 43,
-          "rate_90d": 0.025827,
-          "rate_180d": 0.034705,
-          "second_orders": 65,
-          "median_days_to_second": 100.0,
+          "repeat_90d": 13,
+          "repeat_180d": 24,
+          "rate_90d": 0.010492,
+          "rate_180d": 0.01937,
+          "m0_same_day_only": 19,
+          "second_orders": 46,
+          "median_days_to_second": 174.0,
           "greyed": false
         },
         {
@@ -1411,12 +1447,13 @@
             0.003347,
             0.000669
           ],
-          "repeat_90d": 48,
-          "repeat_180d": 58,
-          "rate_90d": 0.032129,
-          "rate_180d": 0.038822,
-          "second_orders": 81,
-          "median_days_to_second": 57.0,
+          "repeat_90d": 25,
+          "repeat_180d": 36,
+          "rate_90d": 0.016734,
+          "rate_180d": 0.024096,
+          "m0_same_day_only": 23,
+          "second_orders": 59,
+          "median_days_to_second": 125.0,
           "greyed": false
         },
         {
@@ -1452,12 +1489,13 @@
             0.003109,
             0.000622
           ],
-          "repeat_90d": 45,
-          "repeat_180d": 64,
-          "rate_90d": 0.027985,
-          "rate_180d": 0.039801,
-          "second_orders": 79,
-          "median_days_to_second": 57.0,
+          "repeat_90d": 20,
+          "repeat_180d": 41,
+          "rate_90d": 0.012438,
+          "rate_180d": 0.025498,
+          "m0_same_day_only": 25,
+          "second_orders": 57,
+          "median_days_to_second": 138.0,
           "greyed": false
         },
         {
@@ -1493,12 +1531,13 @@
             0.001967,
             null
           ],
-          "repeat_90d": 41,
-          "repeat_180d": 57,
-          "rate_90d": 0.026885,
-          "rate_180d": 0.037377,
-          "second_orders": 76,
-          "median_days_to_second": 75.5,
+          "repeat_90d": 29,
+          "repeat_180d": 45,
+          "rate_90d": 0.019016,
+          "rate_180d": 0.029508,
+          "m0_same_day_only": 12,
+          "second_orders": 64,
+          "median_days_to_second": 110.5,
           "greyed": false
         },
         {
@@ -1534,12 +1573,13 @@
             null,
             null
           ],
-          "repeat_90d": 34,
-          "repeat_180d": 45,
-          "rate_90d": 0.020408,
-          "rate_180d": 0.027011,
-          "second_orders": 60,
-          "median_days_to_second": 42.5,
+          "repeat_90d": 20,
+          "repeat_180d": 32,
+          "rate_90d": 0.012005,
+          "rate_180d": 0.019208,
+          "m0_same_day_only": 14,
+          "second_orders": 47,
+          "median_days_to_second": 122.0,
           "greyed": false
         },
         {
@@ -1575,12 +1615,13 @@
             null,
             null
           ],
-          "repeat_90d": 80,
-          "repeat_180d": 97,
-          "rate_90d": 0.028541,
-          "rate_180d": 0.034606,
-          "second_orders": 110,
-          "median_days_to_second": 16.5,
+          "repeat_90d": 42,
+          "repeat_180d": 59,
+          "rate_90d": 0.014984,
+          "rate_180d": 0.021049,
+          "m0_same_day_only": 39,
+          "second_orders": 73,
+          "median_days_to_second": 68.0,
           "greyed": false
         },
         {
@@ -1616,12 +1657,13 @@
             null,
             null
           ],
-          "repeat_90d": 43,
-          "repeat_180d": 60,
-          "rate_90d": 0.019387,
-          "rate_180d": 0.027051,
-          "second_orders": 67,
-          "median_days_to_second": 69.0,
+          "repeat_90d": 30,
+          "repeat_180d": 47,
+          "rate_90d": 0.013526,
+          "rate_180d": 0.02119,
+          "m0_same_day_only": 13,
+          "second_orders": 54,
+          "median_days_to_second": 81.0,
           "greyed": false
         },
         {
@@ -1657,12 +1699,13 @@
             null,
             null
           ],
-          "repeat_90d": 70,
-          "repeat_180d": 85,
-          "rate_90d": 0.024297,
-          "rate_180d": 0.029504,
-          "second_orders": 93,
-          "median_days_to_second": 31.0,
+          "repeat_90d": 43,
+          "repeat_180d": 58,
+          "rate_90d": 0.014925,
+          "rate_180d": 0.020132,
+          "m0_same_day_only": 27,
+          "second_orders": 66,
+          "median_days_to_second": 64.5,
           "greyed": false
         },
         {
@@ -1698,12 +1741,13 @@
             null,
             null
           ],
-          "repeat_90d": 81,
-          "repeat_180d": 105,
-          "rate_90d": 0.032207,
-          "rate_180d": 0.04175,
-          "second_orders": 107,
-          "median_days_to_second": 3.0,
+          "repeat_90d": 37,
+          "repeat_180d": 61,
+          "rate_90d": 0.014712,
+          "rate_180d": 0.024254,
+          "m0_same_day_only": 47,
+          "second_orders": 63,
+          "median_days_to_second": 71.0,
           "greyed": false
         },
         {
@@ -1739,11 +1783,12 @@
             null,
             null
           ],
-          "repeat_90d": 58,
+          "repeat_90d": 37,
           "repeat_180d": null,
-          "rate_90d": 0.020202,
+          "rate_90d": 0.012887,
           "rate_180d": null,
-          "second_orders": 73,
+          "m0_same_day_only": 22,
+          "second_orders": 52,
           "median_days_to_second": null,
           "greyed": false
         },
@@ -1780,11 +1825,12 @@
             null,
             null
           ],
-          "repeat_90d": 54,
+          "repeat_90d": 42,
           "repeat_180d": null,
-          "rate_90d": 0.018608,
+          "rate_90d": 0.014473,
           "rate_180d": null,
-          "second_orders": 63,
+          "m0_same_day_only": 12,
+          "second_orders": 51,
           "median_days_to_second": null,
           "greyed": false
         },
@@ -1821,11 +1867,12 @@
             null,
             null
           ],
-          "repeat_90d": 55,
+          "repeat_90d": 44,
           "repeat_180d": null,
-          "rate_90d": 0.018236,
+          "rate_90d": 0.014589,
           "rate_180d": null,
-          "second_orders": 57,
+          "m0_same_day_only": 11,
+          "second_orders": 46,
           "median_days_to_second": null,
           "greyed": false
         },
@@ -1866,7 +1913,8 @@
           "repeat_180d": null,
           "rate_90d": null,
           "rate_180d": null,
-          "second_orders": 31,
+          "m0_same_day_only": 4,
+          "second_orders": 27,
           "median_days_to_second": null,
           "greyed": false
         },
@@ -1907,7 +1955,8 @@
           "repeat_180d": null,
           "rate_90d": null,
           "rate_180d": null,
-          "second_orders": 36,
+          "m0_same_day_only": 12,
+          "second_orders": 24,
           "median_days_to_second": null,
           "greyed": false
         },
@@ -1948,14 +1997,27 @@
           "repeat_180d": null,
           "rate_90d": null,
           "rate_180d": null,
-          "second_orders": 17,
+          "m0_same_day_only": 5,
+          "second_orders": 12,
           "median_days_to_second": null,
           "greyed": false
         }
       ],
-      "second_orders": 1219,
-      "median_days_to_second": 48.0,
-      "second_same_month_share": 0.4053
+      "second_orders": 900,
+      "median_days_to_second": 105.5,
+      "second_same_month_share": 0.18,
+      "m0_repeaters": 494,
+      "m0_same_day_only": 332
     }
+  },
+  "overview_findings": {
+    "review_late": 2.27,
+    "review_ontime": 4.29,
+    "late_share_of_negative": 0.3245,
+    "worst_late_state": "AL",
+    "worst_late_state_rate": 0.2141,
+    "worst_late_state_orders": 397,
+    "top10pct_seller_share": 0.6629,
+    "same_day_only_share": 0.2806
   }
 }

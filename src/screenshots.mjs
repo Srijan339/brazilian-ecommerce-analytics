@@ -78,20 +78,26 @@ const DUMP = `(async () => {
   const wait = async (id) => { for (let i = 0; i < 300; i++) { const d = dash.data(id); if (d.status === 'ok' && d.data) return d.data; await new Promise((r) => setTimeout(r, 100)); } throw new Error('timeout ' + id); };
   const cfg = (await wait('eda_summary')).cohort_config;
   const conv = (rows) => rows.map((r) => { const n = (v) => (v == null ? null : Math.round(v * r.customers)), o = { cohort: r.cohort, customers: r.customers,
-    counts: Array.from({ length: cfg.max_k + 1 }, (_, k) => n(r['m' + k])), second_orders: r.second_orders, median_days_to_second: r.median_days_to_second, greyed: r.greyed };
+    counts: Array.from({ length: cfg.max_k + 1 }, (_, k) => n(r['m' + k])), second_orders: r.second_orders, median_days_to_second: r.median_days_to_second, greyed: r.greyed,
+    m0_same_day_only: n(r.m0_same_day_only) };
     for (const w of cfg.windows) o['repeat_' + w + 'd'] = n(r['repeat_' + w + 'd']); return o; });
   dash.resetParams();
   const k = (await wait('kpis'))[0], coAll = await wait('cohorts');
   const pay = {}; (await wait('payments')).forEach((r) => { pay[{ 'Credit card': 'credit_card', Boleto: 'boleto', Voucher: 'voucher', 'Debit card': 'debit_card' }[r.method]] = r.value; });
   const top8 = {}; (await wait('categories')).slice(0, 8).forEach((r) => { top8[r.category] = r.revenue; });
+  const fcfg = (await wait('eda_summary')).findings_config;
+  const ws = (await wait('states')).filter((r) => r.orders >= fcfg.min_state_orders && r.late_rate != null).sort((a, b) => b.late_rate - a.late_rate)[0];
   dash.setParams({ state: 'SP' }); await new Promise((r) => setTimeout(r, 50)); const coSP = await wait('cohorts');
   dash.setParams({ cat: 'bed_bath_table', from: '2017-01', to: '2017-12' }); await new Promise((r) => setTimeout(r, 50));
   const s = (await wait('kpis'))[0];
   dash.resetParams();
   return JSON.stringify({ kpis: { revenue_price_plus_freight: k.revenue, product_value: k.product, freight_value: k.freight, orders: k.orders, customers_unique: k.customers,
-    aov: k.aov, payment_value: k.payment, avg_delivery_days: k.deliv_days, late_rate: k.late_rate, avg_review: k.review_avg, repeat_customer_rate: k.repeat_rate,
+    aov: k.aov, payment_value: k.payment, avg_delivery_days: k.deliv_days, late_rate: k.late_rate, avg_review: k.review_avg, repeat_customer_rate_distinct_days: k.repeat_rate, repeat_customer_rate_any_order: k.repeat_rate_any,
+    repeat_order_share_distinct_days: k.repeat_order_share, repeat_order_share_any_order: k.repeat_order_share_any,
     avg_estimated_days: k.est_days, avg_delay_when_late: k.avg_delay_late, review_late: k.review_late, review_ontime: k.review_ontime,
     payment_value_by_method: pay, top8_category_revenue: top8 },
+    findings: { review_late: k.review_late, review_ontime: k.review_ontime, late_share_of_negative: k.late_share_of_negative,
+      worst_late_state: ws.state, worst_late_state_rate: ws.late_rate, worst_late_state_orders: ws.orders, top10pct_seller_share: k.top_seller_share, same_day_only_share: k.same_day_only_share },
     slice: { revenue: s.revenue, orders: s.orders, customers_unique: s.customers, avg_review: s.review_avg, late_rate: s.late_rate },
     cohorts: { '': conv(coAll), SP: conv(coSP) } });
 })()`;

@@ -95,17 +95,21 @@
     const { c, idx, it } = S, O = c.O, I = c.I;
     let prod = 0, fr = 0; for (const j of it) { prod += I.p[j]; fr += I.f[j]; }
     const custs = new Map();
-    let pay = 0, payN = 0, dS = 0, dN = 0, eS = 0, late = 0, ltN = 0, lateDl = 0, rS = 0, rN = 0, pos = 0, neg = 0, rlS = 0, rlN = 0, roS = 0, roN = 0;
+    let pay = 0, payN = 0, dS = 0, dN = 0, eS = 0, late = 0, ltN = 0, lateDl = 0, rS = 0, rN = 0, pos = 0, neg = 0, negLate = 0, rlS = 0, rlN = 0, roS = 0, roN = 0;
     for (const i of idx) {
-      inc(custs, O.cu[i]);
+      const cr = custs.get(O.cu[i]); // [orders, first purchase day, ordered on 2+ different days]
+      if (!cr) custs.set(O.cu[i], [1, O.dy[i], false]); else { cr[0]++; if (O.dy[i] !== cr[1]) cr[2] = true; }
       const p = O.cc[i] + O.bo[i] + O.vo[i] + O.dc[i]; if (p > 0) { pay += p; payN++; }
       if (!isNaN(O.dd[i])) { dS += O.dd[i]; dN++; eS += O.dd[i] - O.dl[i]; }
       if (O.lt[i] >= 0) { ltN++; if (O.lt[i] === 1) { late++; lateDl += O.dl[i]; } }
       const r = O.rv[i];
-      if (r > 0) { rS += r; rN++; if (r >= 4) pos++; if (r <= 2) neg++;
+      if (r > 0) { rS += r; rN++; if (r >= 4) pos++; if (r <= 2) { neg++; if (O.lt[i] === 1) negLate++; }
         if (O.lt[i] === 1) { rlS += r; rlN++; } else if (O.lt[i] === 0) { roS += r; roN++; } }
     }
-    let rep = 0, repOrders = 0; custs.forEach((v) => { if (v > 1) { rep++; repOrders += v; } });
+    // Repeat customer (primary): delivered orders on 2+ different purchase days; same-day second orders are
+    // mostly split checkouts (docs/07). The *_any figures keep the older rule: any 2+ orders.
+    let rep = 0, repOrders = 0, repAny = 0, repAnyOrders = 0;
+    custs.forEach(([n, , multi]) => { if (n > 1) { repAny++; repAnyOrders += n; } if (multi) { rep++; repOrders += n; } });
     const sellers = new Map(), cats = new Set();
     for (const j of it) { inc(sellers, I.se[j], I.p[j] + I.f[j]); cats.add(I.cat[j]); }
     const sv = Array.from(sellers.values()).sort((a, b) => b - a), top = Math.max(1, Math.ceil(sv.length * 0.1));
@@ -113,11 +117,14 @@
     const full = OL.monthly(S).filter((r) => !r.partial), last = full[full.length - 1], prev = full[full.length - 2];
     return [{ revenue, product: prod, freight: fr, orders, aov: mean(revenue, orders), customers: cu,
       rev_per_customer: mean(revenue, cu), orders_per_customer: mean(orders, cu), repeat_customers: rep,
-      repeat_rate: mean(rep, cu), repeat_order_share: mean(repOrders, orders), items: it.length,
+      repeat_rate: mean(rep, cu), repeat_order_share: mean(repOrders, orders), repeat_customers_any: repAny,
+      repeat_rate_any: mean(repAny, cu), repeat_order_share_any: mean(repAnyOrders, orders),
+      same_day_only_share: mean(repAny - rep, repAny), items: it.length,
       avg_item_price: mean(prod, it.length), payment: pay, avg_payment: mean(pay, payN),
       deliv_days: mean(dS, dN), est_days: mean(eS, dN), ontime_rate: mean(ltN - late, ltN), late_rate: mean(late, ltN),
       avg_delay_late: mean(lateDl, late), review_avg: mean(rS, rN), reviews: rN, pos_rate: mean(pos, rN), neg_rate: mean(neg, rN),
-      review_late: mean(rlS, rlN), review_ontime: mean(roS, roN), sellers: sv.length,
+      review_late: mean(rlS, rlN), review_ontime: mean(roS, roN), review_gap: rlN && roN ? roS / roN - rlS / rlN : null,
+      late_share_of_negative: mean(negLate, neg), sellers: sv.length,
       top_seller_share: mean(sv.slice(0, top).reduce((a, b) => a + b, 0), revenue), categories: cats.size,
       last_month: last ? OL.mlong(last.month) : null,
       last_growth: last && prev && prev.revenue ? last.revenue / prev.revenue - 1 : null }];
@@ -249,7 +256,9 @@
   // `state`, which keeps customers whose first delivered order went to that customer state: a cohort
   // needs each customer's whole history, so the month, category and status filters are not applied.
   // Cell k: share of the cohort with another delivered order in calendar month cohort+k (k = 0: a
-  // second order in the cohort month). Cells after the month of the last delivered purchase are
+  // second order in the cohort month; m0_same_day_only: share whose extra M0 orders were all on the
+  // first-order day). The "second order" behind the 90/180-day rates and days to 2nd order is the
+  // first delivered order on a DIFFERENT purchase day (same-day ones are mostly split checkouts). Cells after the month of the last delivered purchase are
   // right-censored (null), as are 90/180-day rates whose window runs past that day.
   // Mirrors cohort_matrix() in src/analysis.py; src/validate.py checks both. `cfg` is cohort_config from
   // data/eda_summary.json (written by analysis.py, the only place the settings are defined).
@@ -265,6 +274,7 @@
       if (O.s[i] === 'delivered' && O.dy[i] >= endDy) { endDy = O.dy[i]; endMn = MN[O.mi[i]]; }
     }
     const first = new Int32Array(maxCu + 1).fill(-1), lastK = new Int16Array(maxCu + 1), nth = new Int8Array(maxCu + 1);
+    const m0 = new Int8Array(maxCu + 1); // 0 no other M0 order, 1 same-day only, 2 one on another day
     const tab = new Map();
     for (let i = 0; i < c.n; i++) {
       if (O.s[i] !== 'delivered') continue;
@@ -273,12 +283,15 @@
         first[cu] = i; lastK[cu] = -1; nth[cu] = 1;
         if (state && O.st[i] !== state) continue;
         const m = O.m[i]; let r = tab.get(m);
-        if (!r) tab.set(m, (r = { customers: 0, counts: new Array(K + 1).fill(0), gaps: [] }));
+        if (!r) tab.set(m, (r = { customers: 0, counts: new Array(K + 1).fill(0), gaps: [], cu: [] }));
+        r.cu.push(cu);
         r.customers++; continue;
       }
       if (state && O.st[f] !== state) continue;
       const r = tab.get(O.m[f]), k = MN[O.mi[i]] - MN[O.mi[f]];
-      if (nth[cu] === 1) { r.gaps.push(O.dy[i] - O.dy[f]); nth[cu] = 2; }
+      const gap = O.dy[i] - O.dy[f];
+      if (k === 0) m0[cu] = Math.max(m0[cu], gap > 0 ? 2 : 1);
+      if (nth[cu] === 1 && gap > 0) { r.gaps.push(gap); nth[cu] = 2; }
       if (k <= K && k !== lastK[cu]) { r.counts[k]++; lastK[cu] = k; }
     }
     const endDay = new Date(day0 + endDy * 864e5).toISOString().slice(0, 10);
@@ -287,6 +300,7 @@
       const lastDy = (Date.UTC(+cohort.slice(0, 4), +cohort.slice(5, 7), 0) - day0) / 864e5; // last day of the cohort month
       const row = { cohort, customers: size };
       r.counts.forEach((n, k) => { row['m' + k] = cm + k <= endMn ? n / size : null; });
+      row.m0_same_day_only = row.m0 == null ? null : r.cu.filter((u) => m0[u] === 1).length / size;
       for (const w of cfg.windows) row['repeat_' + w + 'd'] = lastDy + w <= endDy ? r.gaps.filter((g) => g <= w).length / size : null;
       row.second_orders = r.gaps.length;
       // too short a history only shows short gaps, so no median for it
@@ -316,7 +330,7 @@
   const short = (v) => { const a = Math.abs(v); return a >= 1e6 ? (v / 1e6).toFixed(2) + 'M' : a >= 1e4 ? (v / 1e3).toFixed(1) + 'K' : d3.format(',.0f')(v); };
   OL.fmt = {
     brl: (v) => 'R$' + short(v), brl2: (v) => 'R$' + d3.format(',.2f')(v), int: d3.format(','), intS: short,
-    pct: d3.format('.1%'), pct0: d3.format('.0%'), d1: d3.format('.1f'), d2: d3.format('.2f'),
+    pct: d3.format('.1%'), pct2: d3.format('.2%'), pct0: d3.format('.0%'), d1: d3.format('.1f'), d2: d3.format('.2f'),
     days: (v) => d3.format('.1f')(v) + ' days', sgn: (v) => (v > 0 ? '+' : '') + d3.format('.1%')(v), txt: (v) => String(v),
   };
 

@@ -22,26 +22,26 @@ REPO_URL = "https://github.com/Srijan339/brazilian-ecommerce-analytics"
 
 # Section titles: casual microcopy, at most one emoji per heading, none in numbers.
 TITLES = {
-    "Monthly revenue": "Where the money's at 💸",
+    "Monthly GMV": "Where the money's at 💸",
     "Order status distribution": "Did it actually ship? 📦",
-    "Revenue performance by category": "Top-selling categories 🏆",
-    "Revenue by month": "Revenue, month by month",
-    "Month-over-month revenue growth": "Glow-up or slow-down? 📈",
+    "GMV by category": "Top-selling categories 🏆",
+    "GMV by month": "GMV, month by month",
+    "Month-over-month GMV growth": "Glow-up or slow-down? 📈",
     "Average order value over time": "Basket size over time 🛒",
-    "Revenue by payment method": "How people pay 💳",
+    "Payment value by method": "How people pay 💳",
     "Credit-card instalments": "Buy now, pay in instalments",
     "When people shop: weekday × hour": "When the carts fill up 🕐",
     "Brazil map by customer state": "Brazil, state by state 🗺️",
     "Customers by state": "Where the customers live",
-    "Revenue by customer state": "States that spend the most 💰",
+    "GMV by customer state": "States that spend the most 💰",
     "Customer order frequency": "One and done? 🔁",
     "Customer value segments": "Big spenders vs small baskets",
     "Customer cohort retention": "Customer cohort retention",
-    "Top categories by revenue": "Category leaderboard 🥇",
+    "Top categories by GMV": "Category leaderboard 🥇",
     "Product demand: items sold": "Flying off the shelves 🚀",
     "Category performance and contribution": "The full category breakdown 📊",
     "Top 10 sellers": "Top 10 sellers 👑",
-    "Revenue by seller state": "Where the goods ship from 🚚",
+    "GMV by seller state": "Where the goods ship from 🚚",
     "Estimated versus actual delivery time": "Promised vs actual delivery ⏱️",
     "Delivery time distribution": "How long the wait is 📬",
     "Delivery against the estimate": "Early, on time or late? 🎯",
@@ -80,10 +80,10 @@ SHELL_TOP = f"""<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Brazilian E-Commerce Analytics · Olist dashboard</title>
-<meta name="description" content="Interactive analytics dashboard for ~100k Olist orders (Brazil, 2016–2018): revenue, customers, products, delivery and reviews, with cross-filtering.">
+<meta name="description" content="Interactive analytics dashboard for ~100k Olist orders (Brazil, 2016–2018): GMV, customers, products, delivery and reviews, with cross-filtering.">
 <meta name="theme-color" content="#0B0B10">
 <meta property="og:title" content="Brazilian E-Commerce Analytics">
-<meta property="og:description" content="Revenue, customers, delivery and reviews for ~100k Olist orders, fully cross-filtered.">
+<meta property="og:description" content="GMV, customers, delivery and reviews for ~100k Olist orders, fully cross-filtered.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x2='1' y2='1'%3E%3Cstop stop-color='%23A855F7'/%3E%3Cstop offset='1' stop-color='%23F472B6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='9' fill='url(%23g)'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%23A3E635'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -130,7 +130,7 @@ def page_markup():
                               '    <h1 class="ol-title">Brazil\'s online shopping, <em>by the numbers</em></h1>')
     take = [("In the selected period customers placed <b", "You're looking at <b"),
             ("</b> orders worth <b", "</b> orders and <b"),
-            ("</b>. <b", "</b> in revenue. <b"),
+            ("</b> in GMV. <b", "</b> in GMV. <b"),
             ("</b> of delivered orders arrived late, and late orders averaged <b", "</b> of deliveries showed up late, and those orders averaged <b"),
             ("</b> for on-time ones.</p>", "</b> when on time. Timing matters.</p>")]
     for a, b in take:

@@ -20,7 +20,8 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 REF = json.loads((ROOT / "reports" / "validation.json").read_text())
 # cohort settings: the one definition, written by analysis.py and shipped to the dashboard
-CFG = json.loads((ROOT / "reports" / "eda_summary.json").read_text())["cohort_config"]
+EDA = json.loads((ROOT / "reports" / "eda_summary.json").read_text())
+CFG, FCFG = EDA["cohort_config"], EDA["findings_config"]
 EXTRA_TRANSLATION = {"pc_gamer": "pc_gamer",
                      "portateis_cozinha_e_preparadores_de_alimentos": "portable_kitchen_food_preparers"}
 SLICE = REF["reference_slice_bed_bath_table_SP_2017"]["filters"]
@@ -73,7 +74,7 @@ def from_raw(raw):
         "orders": len(d), "customers_unique": d.customer_unique_id.nunique(), "aov": rev / len(d),
         "payment_value": pay[pay.order_id.isin(d.order_id)].payment_value.sum(),
         "avg_delivery_days": dd.days.mean(), "late_rate": dd.late.mean(), "avg_review": d.score.mean(),
-        "repeat_customer_rate": (d.customer_unique_id.value_counts() >= 2).mean(),
+        **repeat_measures(d.customer_unique_id, d.order_purchase_timestamp.dt.floor("D")),
         "avg_estimated_days": (dd.days - dd.delay).mean(), "avg_delay_when_late": late.delay.mean(),
         "review_late": late.score.mean(), "review_ontime": dd[dd.late == 0].score.mean(),
         "payment_value_by_method": pay[pay.order_id.isin(d.order_id)].groupby("payment_type").payment_value.sum().to_dict(),
@@ -84,9 +85,28 @@ def from_raw(raw):
     s = s[s.order_id.isin(si.order_id)]
     sl = {"revenue": si.price.sum() + si.freight_value.sum(), "orders": len(s), "customers_unique": s.customer_unique_id.nunique(),
           "avg_review": s.score.mean(), "late_rate": s.late.mean()}
-    rows = d.sort_values("order_purchase_timestamp")[["customer_unique_id", "customer_state", "month"]].assign(
-        day=d.sort_values("order_purchase_timestamp").order_purchase_timestamp.dt.floor("D")).itertuples(index=False)
-    return k, sl, o.order_status.value_counts().to_dict(), cohorts_loop(rows)
+    # overview findings
+    rated = d[d.score.notna()]
+    neg = rated[rated.score <= 2]
+    st = dd.groupby("customer_state").late.agg(["mean", "size"])
+    st = st[st["size"] >= FCFG["min_state_orders"]]
+    sv = (di.price + di.freight_value).groupby(di.seller_id).sum().sort_values(ascending=False)
+    f = {"review_late": late.score.mean(), "review_ontime": dd[dd.late == 0].score.mean(),
+         "late_share_of_negative": (neg.late == 1).sum() / len(neg), "worst_late_state": st["mean"].idxmax(),
+         "worst_late_state_rate": st["mean"].max(), "worst_late_state_orders": int(st.loc[st["mean"].idxmax(), "size"]),
+         "top10pct_seller_share": sv.head(int(np.ceil(len(sv) * 0.1))).sum() / sv.sum()}
+    n, nd = d.customer_unique_id.value_counts(), d.groupby("customer_unique_id").order_purchase_timestamp.apply(lambda x: x.dt.floor("D").nunique())
+    f["same_day_only_share"] = ((n > 1) & (nd.reindex(n.index) == 1)).sum() / (n > 1).sum()
+    ds = d.sort_values("order_purchase_timestamp")
+    rows = zip(ds.customer_unique_id, ds.customer_state, ds.month, ds.order_purchase_timestamp.dt.floor("D"))
+    return k, sl, o.order_status.value_counts().to_dict(), cohorts_loop(rows), f
+
+
+def repeat_measures(cust, day):
+    """Both repeat definitions: primary = delivered orders on 2+ different days; secondary = any 2+ orders."""
+    n, nd = cust.value_counts(), pd.Series(day.values, index=cust.values).groupby(level=0).nunique()
+    return {"repeat_customer_rate_distinct_days": (nd > 1).mean(), "repeat_customer_rate_any_order": (n > 1).mean(),
+            "repeat_order_share_distinct_days": cust.map(nd > 1).mean(), "repeat_order_share_any_order": cust.map(n > 1).mean()}
 
 
 # ------------------------------------------- cohorts: plain loop, unlike analysis.py's groupby
@@ -94,28 +114,32 @@ def cohorts_loop(rows):
     """rows: delivered orders in purchase order, (customer, state, 'YYYY-MM', day). Returns {state|'': {cohort: row}}."""
     max_k = CFG["max_k"]
     mnum = lambda m: int(m[:4]) * 12 + int(m[5:7]) - 1
-    first, seen, gaps = {}, {}, {}
+    first, seen, gaps, m0 = {}, {}, {}, {}
     end_day = None
     for cust, state, month, day in rows:
         end_day = day if end_day is None or day > end_day else end_day
         if cust not in first:
             first[cust] = (state, month, day); seen[cust] = set(); continue
         k = mnum(month) - mnum(first[cust][1])
+        gap = (day - first[cust][2]).days
         if k <= max_k: seen[cust].add(k)
-        if cust not in gaps: gaps[cust] = (day - first[cust][2]).days
+        if k == 0: m0[cust] = m0.get(cust, False) or gap > 0       # True once an M0 order is on another day
+        if cust not in gaps and gap > 0: gaps[cust] = gap           # second order = first one on a different day
     end_mn = mnum(pd.Timestamp(end_day).strftime("%Y-%m"))
     out = {}
     for key in ("", "SP"):
         tab = {}
         for cust, (state, month, day) in first.items():
             if key and state != key: continue
-            r = tab.setdefault(month, {"customers": 0, "counts": [0] * (max_k + 1), "gaps": []})
+            r = tab.setdefault(month, {"customers": 0, "counts": [0] * (max_k + 1), "gaps": [], "m0_same_day_only": 0})
             r["customers"] += 1
+            if cust in m0 and not m0[cust]: r["m0_same_day_only"] += 1
             for k in seen[cust]: r["counts"][k] += 1
             if cust in gaps: r["gaps"].append(gaps[cust])
         for month, r in tab.items():
             last = pd.Period(month, "M").end_time.normalize()
             r["counts"] = [c if mnum(month) + k <= end_mn else None for k, c in enumerate(r["counts"])]
+            if r["counts"][0] is None: r["m0_same_day_only"] = None
             for w in CFG["windows"]:
                 r[f"repeat_{w}d"] = sum(g <= w for g in r["gaps"]) if last + pd.Timedelta(days=w) <= end_day else None
             r["second_orders"] = len(r["gaps"])
@@ -133,7 +157,7 @@ def check_cohorts(prefix, got):
         check(f"{prefix}.cohorts.{ref_key}.cohort_list", sorted(got[key]), sorted(ref))
         for c, r in ref.items():
             g = got[key].get(c, {})
-            for f in ("customers", "counts", *[f"repeat_{w}d" for w in CFG["windows"]], "second_orders", "median_days_to_second", "greyed"):
+            for f in ("customers", "counts", *[f"repeat_{w}d" for w in CFG["windows"]], "second_orders", "median_days_to_second", "greyed", "m0_same_day_only"):
                 check(f"{prefix}.cohorts.{ref_key}.{c}.{f}", g.get(f), r[f], 1 if f == "median_days_to_second" else None)
 
 
@@ -152,18 +176,20 @@ def from_extract():
     di = it[it.o.isin(d.i)]
     rev = di.p.sum() + di.f.sum()
     k = {"revenue_price_plus_freight": rev, "orders": len(d), "customers_unique": d.cu.nunique(), "aov": rev / len(d),
-         "late_rate": d["lt"].mean(), "avg_review": d.rv.mean(), "repeat_customer_rate": (d.cu.value_counts() >= 2).mean()}
+         "late_rate": d["lt"].mean(), "avg_review": d.rv.mean()}
     s = d[(d.st == SLICE["state"]) & (d.m >= SLICE["from"]) & (d.m <= SLICE["to"])]
     si = it[it.o.isin(s.i) & (it.cat == SLICE["category"])]
     s = s[s.i.isin(si.o)]
     sl = {"revenue": si.p.sum() + si.f.sum(), "orders": len(s), "customers_unique": s.cu.nunique(),
           "avg_review": s.rv.mean(), "late_rate": s["lt"].mean()}
     day0 = pd.Timestamp(o.m.min() + "-01")
+    k.update(repeat_measures(d.cu, d.dy))
     rows = zip(d.cu, d.st, d.m, day0 + pd.to_timedelta(d.dy, unit="D"))
     return k, sl, cohorts_loop(rows)
 
 
-DP = {"aov": 2, "avg_delivery_days": 2, "avg_estimated_days": 2, "avg_delay_when_late": 2, "late_rate": 4,
+DP = {"repeat_customer_rate_distinct_days": 4, "repeat_customer_rate_any_order": 4, "repeat_order_share_distinct_days": 4,
+      "repeat_order_share_any_order": 4, "late_share_of_negative": 4, "worst_late_state_rate": 4, "top10pct_seller_share": 4, "same_day_only_share": 4, "aov": 2, "avg_delivery_days": 2, "avg_estimated_days": 2, "avg_delay_when_late": 2, "late_rate": 4,
       "repeat_customer_rate": 4, "avg_review": 3, "review_late": 3, "review_ontime": 3}
 
 
@@ -190,8 +216,10 @@ def main():
         sys.exit("Raw Olist CSVs not found: pass --raw or put them in data/raw/")
 
     check("config.validation_json_matches_eda_summary", REF["cohorts"]["config"], CFG)
-    k, sl, status, co = from_raw(raw)
+    k, sl, status, co, f = from_raw(raw)
     compare_kpis("raw", k, "reference_delivered_all_months", sl)
+    for key, val in f.items():
+        check(f"raw.findings.{key}", val, REF["overview_findings"][key], DP.get(key, 3 if isinstance(val, float) else None))
     check("raw.status_counts", status, REF["reference_status_counts_all_months"])
     check_cohorts("raw", co)
 
@@ -202,6 +230,8 @@ def main():
     if a.engine:
         e = json.loads(Path(a.engine).read_text())
         compare_kpis("engine", e["kpis"], "reference_delivered_all_months", e["slice"])
+        for key, val in e["findings"].items():
+            check(f"engine.findings.{key}", val, REF["overview_findings"][key], DP.get(key, 3 if isinstance(val, float) else None))
         check_cohorts("engine", {key: {r["cohort"]: r for r in rows} for key, rows in e["cohorts"].items()})
 
     bad = [r for r in results if not r[0]]

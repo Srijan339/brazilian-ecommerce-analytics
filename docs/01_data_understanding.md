@@ -106,8 +106,4 @@ erDiagram
 
 ## 1.7 Analytical limitations
 
-* About 2 years of data (Sep 2016 – Oct 2018); Sep–Dec 2016 and Sep–Oct 2018 are sparse, so seasonality rests on one full year (2017) plus most of 2018.
-* No cost, margin, marketing or traffic data, so profit, CAC and conversion cannot be measured.
-* Customer identity only exists inside Olist; repeat behaviour is under-observed for a 2-year window.
-* Reviews come from a post-delivery survey, so non-responders (768 orders) may differ from responders.
-* Product names are not provided (only categories); seller and customer ids are anonymised.
+Moved to [08_limitations.md](08_limitations.md), which also covers what a profitability analysis would need.

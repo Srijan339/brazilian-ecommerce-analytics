@@ -23,6 +23,8 @@ COHORT_CONFIG = {
     "color_cap": 0.02,                 # heatmap colour scale is fitted to 0..2%
 }
 MAX_K, MIN_COHORT, WINDOWS = COHORT_CONFIG["max_k"], COHORT_CONFIG["min_cohort"], COHORT_CONFIG["windows"]
+# Overview findings and seller view: minimum volumes before a state or seller is ranked.
+FINDINGS_CONFIG = {"min_state_orders": 100, "min_seller_orders": 30}
 
 
 def month_num(m):
@@ -35,9 +37,12 @@ def cohort_matrix(d, state=None):
 
     d: delivered orders with customer_unique_id, customer_state, purchase_month, order_purchase_timestamp.
     Cell k: customers of the cohort with another delivered order in calendar month cohort+k
-    (k = 0 means a second delivered order in the cohort month itself). A cell is right-censored
+    (k = 0 means a second delivered order in the cohort month itself; m0_same_day_only counts the M0
+    customers whose extra orders that month were all on the first-order day). A cell is right-censored
     (None) when cohort+k is after the month of the last delivered purchase. 90/180-day repeat
-    counts are None when the cohort's last day + window is after that date. The median days to the
+    counts are None when the cohort's last day + window is after that date. "Second order" (90/180-day
+    rates, days to second order) is the first delivered order on a DIFFERENT purchase day from the
+    first order: same-day second orders are mostly split checkouts. The median days to the
     second order is None unless the cohort's last day + median_min_observed_days is on or before that date.
     state: keep customers whose FIRST delivered order went to this customer state.
     """
@@ -53,7 +58,10 @@ def cohort_matrix(d, state=None):
     rest = rest.assign(cohort=rest.customer_unique_id.map(first.purchase_month),
                        k=rest.mn - rest.customer_unique_id.map(first.mn))
     cells = rest[rest.k <= MAX_K].drop_duplicates(["customer_unique_id", "k"]).groupby(["cohort", "k"]).size()
-    second = rest[rest.seq == 1].assign(gap=lambda x: (x.day - x.customer_unique_id.map(first.day)).dt.days)
+    rest = rest.assign(gap=(rest.day - rest.customer_unique_id.map(first.day)).dt.days)
+    m0 = rest[rest.k == 0].groupby("customer_unique_id").agg(cohort=("cohort", "first"), other_day=("gap", lambda g: (g > 0).any()))
+    m0_same = m0[~m0.other_day].groupby("cohort").size()
+    second = rest[rest.gap > 0].drop_duplicates("customer_unique_id")  # first order on a different day
     rows = []
     for cohort, g in first.groupby("purchase_month"):
         c_mn = month_num(cohort)
@@ -66,6 +74,7 @@ def cohort_matrix(d, state=None):
         rows.append({"cohort": cohort, "customers": size, "counts": counts,
                      "rates": [None if c is None else round(c / size, 6) for c in counts],
                      **win, **{f"rate_{w}d": (None if win[f"repeat_{w}d"] is None else round(win[f"repeat_{w}d"] / size, 6)) for w in WINDOWS},
+                     "m0_same_day_only": int(m0_same.get(cohort, 0)) if counts[0] is not None else None,
                      "second_orders": int(len(s2)),
                      "median_days_to_second": None if s2.empty or not observed else float(s2.gap.median()),
                      "greyed": size < MIN_COHORT or cohort < COHORT_CONFIG["grey_before"]})
@@ -73,7 +82,8 @@ def cohort_matrix(d, state=None):
             "second_orders": int(len(second)),
             # pooled over cohorts observed for median_min_observed_days (shorter histories bias it low)
             "median_days_to_second": float(second[second.cohort.isin([r["cohort"] for r in rows if r["median_days_to_second"] is not None])].gap.median()),
-            "second_same_month_share": round(float((second.k == 0).mean()), 4) if len(second) else None}
+            "second_same_month_share": round(float((second.k == 0).mean()), 4) if len(second) else None,
+            "m0_repeaters": int(len(m0)), "m0_same_day_only": int((~m0.other_day).sum())}
 
 
 def main():
@@ -114,11 +124,15 @@ def main():
     }
 
     # C. Customers
-    cu = d.groupby("customer_unique_id").agg(n=("order_id", "size"), spend=("order_revenue", "sum"))
+    cu = d.assign(day=d.order_purchase_timestamp.dt.normalize()).groupby("customer_unique_id").agg(
+        n=("order_id", "size"), spend=("order_revenue", "sum"), days=("day", "nunique"))
     st = d.groupby("customer_state").agg(orders=("order_id", "size"), revenue=("order_revenue", "sum"), aov=("order_revenue", "mean"))
     out["customers"] = {
-        "customers": len(cu), "repeat_rate": round((cu.n > 1).mean(), 4),
-        "orders_from_repeat": round(cu.n[cu.n > 1].sum() / cu.n.sum(), 4),
+        "customers": len(cu),
+        # primary rule: 2+ delivered orders on different purchase days; secondary: any 2+ orders
+        "repeat_rate_distinct_days": round((cu.days > 1).mean(), 4), "repeat_rate_any_order": round((cu.n > 1).mean(), 4),
+        "orders_from_repeat_distinct_days": round(cu.n[cu.days > 1].sum() / cu.n.sum(), 4),
+        "orders_from_repeat_any_order": round(cu.n[cu.n > 1].sum() / cu.n.sum(), 4),
         "top3_states_order_share": round(st.orders.nlargest(3).sum() / st.orders.sum(), 4),
         "sp_order_share": round(st.loc["SP", "orders"] / st.orders.sum(), 4),
         "sp_aov": round(st.loc["SP", "aov"], 2),
@@ -133,6 +147,29 @@ def main():
     out["sellers"] = {"active": len(sr), "top10pct_share": round(sr.head(k).sum() / sr.sum(), 4),
                       "sp_seller_revenue_share": round(ss["SP"] / ss.sum(), 4),
                       "median_seller_revenue": round(sr.median(), 2)}
+
+    # D2. Seller delivery view. Attribution rule: an order's lateness counts once for EVERY seller with
+    # items in it (orders with 2+ sellers are rare, see multi_seller_order_share). Sellers need
+    # min_seller_orders delivered orders with a delivery date to be ranked.
+    so = di[["order_id", "seller_id"]].drop_duplicates().merge(d[["order_id", "is_late", "review_score"]], on="order_id")
+    so = so.dropna(subset=["is_late"])
+    nsel = di.groupby("order_id").seller_id.nunique()
+    sl = so.groupby("seller_id").agg(orders=("order_id", "size"), late=("is_late", "sum"), review=("review_score", "mean"))
+    sl["late_rate"] = sl.late / sl.orders
+    ranked = sl[sl.orders >= FINDINGS_CONFIG["min_seller_orders"]]
+    overall_late = float(d.is_late.mean())
+    hot = ranked[ranked.late_rate >= 2 * overall_late]
+    out["sellers"].update({
+        "multi_seller_order_share": round(float((nsel > 1).mean()), 4), "multi_seller_orders": int((nsel > 1).sum()),
+        "ranked_sellers": int(len(ranked)), "ranked_share_of_sellers": round(len(ranked) / len(sl), 4),
+        "ranked_share_of_seller_orders": round(float(ranked.orders.sum() / sl.orders.sum()), 4),
+        "ranked_late_rate_median": round(float(ranked.late_rate.median()), 4),
+        "ranked_late_rate_p90": round(float(ranked.late_rate.quantile(0.9)), 4),
+        "sellers_late_2x_overall": int(len(hot)),
+        "sellers_late_2x_share_of_late_orders": round(float(hot.late.sum() / sl.late.sum()), 4),
+        "sellers_late_2x_review": round(float((hot.review * hot.orders).sum() / hot.orders.sum()), 3),
+        "ranked_other_review": round(float(((ranked.review * ranked.orders).sum() - (hot.review * hot.orders).sum()) / (ranked.orders.sum() - hot.orders.sum())), 3),
+    })
 
     # E. Payments
     pv = pay[pay.order_id.isin(d.order_id)]
@@ -204,9 +241,8 @@ def main():
     dt = s2.order_purchase_timestamp - s2.customer_unique_id.map(f1.order_purchase_timestamp)
     same_day = s2.order_purchase_timestamp.dt.normalize() == s2.customer_unique_id.map(f1.order_purchase_timestamp).dt.normalize()
     m0 = (s2.purchase_month == s2.customer_unique_id.map(f1.purchase_month)).values
-    days = ds.assign(day=ds.order_purchase_timestamp.dt.normalize()).groupby("customer_unique_id").day.nunique()
-    out["customers"]["repeat_rate_distinct_days"] = round(float((days > 1).mean()), 4)
     out["cohort_config"] = COHORT_CONFIG
+    out["findings_config"] = FINDINGS_CONFIG
     out["cohorts"] = {
         "end_date": co["end_date"], "cohorts": len(co["rows"]), "greyed": [x["cohort"] for x in co["rows"] if x["greyed"]],
         "month1_median": round(float(np.median(pick(1))), 4), "month1_mean": round(float(np.mean(pick(1))), 4),
@@ -215,15 +251,32 @@ def main():
         "rate_180d_median": round(float(np.median([x["rate_180d"] for x in big if x["rate_180d"] is not None])), 4),
         "second_orders": co["second_orders"], "median_days_to_second": co["median_days_to_second"],
         "second_same_month_share": co["second_same_month_share"],
+        # the next five use ANY second delivered order (old rule), to show the split-checkout effect
+        "second_orders_any": int(len(s2)), "second_any_same_month_share": round(float(m0.mean()), 4),
         "second_same_day_share": round(float(same_day.mean()), 4),
         "second_within_1h_share": round(float((dt <= pd.Timedelta(hours=1)).mean()), 4),
         "m0_second_same_day_share": round(float(same_day[m0].mean()), 4),
         "m0_second_within_1h_share": round(float((dt[m0] <= pd.Timedelta(hours=1)).mean()), 4),
+        "m0_repeaters": co["m0_repeaters"], "m0_same_day_only": co["m0_same_day_only"],
+        "m0_same_day_only_share": round(co["m0_same_day_only"] / co["m0_repeaters"], 4),
     }
     vp = ROOT / "reports" / "validation.json"
     v = json.loads(vp.read_text())
     v["cohorts"] = {"definition": cohort_matrix.__doc__.strip(), "config": COHORT_CONFIG,
                     "all_states": co, "state_SP": cohort_matrix(d, "SP")}
+    # Overview: hero finding and findings cards, default view (validate.py recomputes these from raw)
+    worst = sd[sd.n >= FINDINGS_CONFIG["min_state_orders"]].late.idxmax()
+    neg = r[r.review_score <= 2]
+    v["overview_findings"] = {
+        "review_late": round(float(r[r.is_late == 1].review_score.mean()), 3),
+        "review_ontime": round(float(r[r.is_late == 0].review_score.mean()), 3),
+        "late_share_of_negative": round(float((neg.is_late == 1).sum() / len(neg)), 4),
+        "worst_late_state": worst, "worst_late_state_rate": round(float(sd.loc[worst, "late"]), 4),
+        "worst_late_state_orders": int(sd.loc[worst, "n"]),
+        "top10pct_seller_share": out["sellers"]["top10pct_share"],
+        # customers with 2+ orders whose extra orders were all on their first purchase day
+        "same_day_only_share": round(float(((cu.n > 1) & (cu.days == 1)).sum() / (cu.n > 1).sum()), 4),
+    }
     vp.write_text(json.dumps(v, indent=2, default=str))
 
     out["note"] = "Delivered orders only, unless a field says otherwise. Months with <10% of the median monthly orders are 'partial'."

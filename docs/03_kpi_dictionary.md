@@ -12,7 +12,7 @@ Delivered Orders Filter = fact_orders[order_status] = "delivered"
 
 Product Sales = CALCULATE ( SUM ( fact_order_items[price] ), fact_orders[order_status] = "delivered" )
 Freight = CALCULATE ( SUM ( fact_order_items[freight_value] ), fact_orders[order_status] = "delivered" )
-Total Revenue = [Product Sales] + [Freight]
+GMV = [Product Sales] + [Freight]
 Total Orders = CALCULATE ( DISTINCTCOUNT ( fact_orders[order_id] ), fact_orders[order_status] = "delivered" )
 Total Customers = CALCULATE ( DISTINCTCOUNT ( fact_orders[customer_unique_id] ), fact_orders[order_status] = "delivered" )
 ```
@@ -21,17 +21,17 @@ Total Customers = CALCULATE ( DISTINCTCOUNT ( fact_orders[customer_unique_id] ),
 
 | KPI | Definition / formula | Tables | Reference | Proposed target / warning | Significance |
 |---|---|---|---|---|---|
-| Total Revenue | Σ price + Σ freight, delivered orders | items, orders | R$15.42M | Trend ≥ 0% MoM / warn < −10% | Size of the business (GMV) |
+| GMV (item price + freight) | Σ price + Σ freight, delivered orders | items, orders | R$15.42M | Trend ≥ 0% MoM / warn < −10% | Size of the business. **Not Olist's revenue:** Olist earns a commission on GMV, and the dataset has no commission or cost fields. Earlier versions called this "Revenue"; the values are unchanged |
 | Total Orders | Distinct delivered order_id | orders | 96,478 | — | Volume |
-| Average Order Value | Revenue ÷ orders | items, orders | R$159.83 (median R$105.28) | warn if −10% vs trailing 3-month | Basket value |
-| Monthly Revenue Growth | Revenue(m) ÷ Revenue(m−1) − 1, full months only | items, orders, date | Aug 2018: −4.1% | > 0% / warn < −10% | Momentum |
-| Revenue per Customer | Revenue ÷ unique customers | items, orders | R$165.17 | — | Customer value |
+| Average Order Value | GMV ÷ orders | items, orders | R$159.83 (median R$105.28) | warn if −10% vs trailing 3-month | Basket value |
+| Monthly GMV Growth | GMV(m) ÷ GMV(m−1) − 1, full months only | items, orders, date | Aug 2018: −4.1% | > 0% / warn < −10% | Momentum |
+| GMV per Customer | GMV ÷ unique customers | items, orders | R$165.17 | — | Customer value |
 
 ```dax
-Average Order Value = DIVIDE ( [Total Revenue], [Total Orders] )
-Revenue Prev Month = CALCULATE ( [Total Revenue], DATEADD ( dim_date[date], -1, MONTH ) )
-Monthly Revenue Growth = DIVIDE ( [Total Revenue] - [Revenue Prev Month], [Revenue Prev Month] )
-Revenue per Customer = DIVIDE ( [Total Revenue], [Total Customers] )
+Average Order Value = DIVIDE ( [GMV], [Total Orders] )
+GMV Prev Month = CALCULATE ( [GMV], DATEADD ( dim_date[date], -1, MONTH ) )
+Monthly GMV Growth = DIVIDE ( [GMV] - [GMV Prev Month], [GMV Prev Month] )
+GMV per Customer = DIVIDE ( [GMV], [Total Customers] )
 ```
 
 ## Customer KPIs
@@ -39,9 +39,14 @@ Revenue per Customer = DIVIDE ( [Total Revenue], [Total Customers] )
 | KPI | Definition | Reference | Proposed target | Note |
 |---|---|---|---|---|
 | Total Customers | Distinct `customer_unique_id` | 93,358 | — | Never count `customer_id` (one per order) |
-| Repeat Customer Rate (customer level) | Customers with ≥ 2 orders ÷ customers | 3.0% | 5% / warn < 2% | "What share of people came back?" |
-| Orders from Repeat Customers (order level) | Orders by those customers ÷ orders | 6.1% | — | "What share of volume is repeat business?" Always higher than the customer-level rate, because each repeat customer contributes at least 2 orders |
-| Average Customer Value | Revenue ÷ customers | R$165.17 | — | Same as revenue per customer |
+| **Repeat Customer Rate** (customer level, primary) | Customers with delivered orders on **2+ different purchase days** ÷ customers | 2.16% (`validation.reference_delivered_all_months.repeat_customer_rate_distinct_days`) | 5% / warn < 2% *(proposed)* | "What share of people came back?" |
+| Repeat Customer Rate incl. same-day orders (secondary) | Customers with **any** 2+ delivered orders ÷ customers | 3.0% (`repeat_customer_rate_any_order`) | — | The definition used before round 3; shown as the sub-line |
+| **Orders from Repeat Customers** (order level, primary) | Orders placed by different-day repeat customers ÷ orders | 4.48% (`repeat_order_share_distinct_days`) | — | "What share of volume is repeat business?" Always higher than the customer-level rate, because each repeat customer places at least 2 orders |
+| Orders from Repeat Customers incl. same-day (secondary) | Orders by customers with any 2+ orders ÷ orders | 6.14% (`repeat_order_share_any_order`) | — | Old definition |
+
+**Why the repeat definition changed (round 3).** Among customers whose second delivered order fell in the same calendar month as the first, 71.0% placed it on the same day and 68.2% within one hour (`eda_summary.cohorts.m0_second_same_day_share`, `m0_second_within_1h_share`). Those orders look like split checkouts (several baskets or sellers in one shopping session), not customers coming back. Counting them inflates the repeat rate from 2.16% to 3.0%. The different-day rule is the primary KPI everywhere (Overview, Customers, cohort 90/180-day rates and days to second order). The old figure stays visible as a secondary metric. Order timestamps cannot prove intent, so the true value lies between the two. Full analysis: [07_cohort_methodology.md](07_cohort_methodology.md) §7.5.
+
+| Average Customer Value | GMV ÷ customers | R$165.17 | — | Same as GMV per customer |
 | Customer Distribution | Customers by state | SP 42% of orders | — | Concentration risk |
 | Cohort Retention, month k | Customers whose first delivered order was in cohort month c and who placed another delivered order in month c + k, ÷ cohort size. Blank once c + k is after the last delivered purchase | Median month 1: 0.49% (`eda_summary.cohorts.month1_median`) | — | Full method in [07_cohort_methodology.md](07_cohort_methodology.md) |
 | 90 / 180-Day Repeat Rate | Customers with a second delivered order within 90 / 180 days of the first, ÷ cohort size (cohorts with a complete window only) | Medians 2.32% / 3.15% (`cohorts.rate_90d_median`, `rate_180d_median`) | — | Cumulative, so not comparable with a single month cell |
@@ -49,12 +54,17 @@ Revenue per Customer = DIVIDE ( [Total Revenue], [Total Customers] )
 
 ```dax
 Customer Order Count = CALCULATE ( DISTINCTCOUNT ( fact_orders[order_id] ), fact_orders[order_status] = "delivered" )
+Customer Purchase Days = CALCULATE ( DISTINCTCOUNT ( fact_orders[purchase_date] ), fact_orders[order_status] = "delivered" )
+-- primary: 2+ different purchase days
 Repeat Customers =
+    COUNTROWS ( FILTER ( VALUES ( fact_orders[customer_unique_id] ), [Customer Purchase Days] >= 2 ) )
+-- secondary: any 2+ orders (incl. same-day)
+Repeat Customers incl Same Day =
     COUNTROWS ( FILTER ( VALUES ( fact_orders[customer_unique_id] ), [Customer Order Count] >= 2 ) )
 Repeat Customer Rate = DIVIDE ( [Repeat Customers], [Total Customers] )
 Orders from Repeat Customers =
     DIVIDE (
-        SUMX ( FILTER ( VALUES ( fact_orders[customer_unique_id] ), [Customer Order Count] >= 2 ), [Customer Order Count] ),
+        SUMX ( FILTER ( VALUES ( fact_orders[customer_unique_id] ), [Customer Purchase Days] >= 2 ), [Customer Order Count] ),
         [Total Orders] )
 ```
 
@@ -63,13 +73,13 @@ Orders from Repeat Customers =
 | KPI | Definition | Reference |
 |---|---|---|
 | Total Products Sold | Count of order-item rows (each row is one unit) | 110,197 |
-| Best-Selling Categories | Rank categories by revenue (and units) | health_beauty R$1.41M; bed_bath_table most units (10,953) |
-| Category Revenue Contribution | Category revenue ÷ total revenue | Top 10 = 62.4%; 18 categories reach 80% |
+| Best-Selling Categories | Rank categories by GMV (and units) | health_beauty R$1.41M; bed_bath_table most units (10,953) |
+| Category GMV Contribution | Category GMV ÷ total GMV | Top 10 = 62.4%; 18 categories reach 80% |
 
 ```dax
 Products Sold = CALCULATE ( COUNTROWS ( fact_order_items ), fact_orders[order_status] = "delivered" )
-Category Revenue Share = DIVIDE ( [Total Revenue], CALCULATE ( [Total Revenue], ALL ( dim_products[category] ) ) )
-Category Rank = RANKX ( ALL ( dim_products[category] ), [Total Revenue] )
+Category GMV Share = DIVIDE ( [GMV], CALCULATE ( [GMV], ALL ( dim_products[category] ) ) )
+Category Rank = RANKX ( ALL ( dim_products[category] ), [GMV] )
 ```
 
 ## Delivery KPIs
@@ -122,4 +132,4 @@ Payment Method Share = DIVIDE ( [Total Payment Value], CALCULATE ( [Total Paymen
 
 ## Validation methodology
 
-Each KPI was computed twice, independently: in pandas (`src/pipeline.py`, `src/analysis.py`) and in the dashboard's JavaScript. Since round 3, `src/validate.py` recomputes the headline KPIs, the filtered slice and the cohort matrix a third time from the raw CSVs, and again from the shipped `docs/data/*.json`, and exits with an error on any difference from `reports/validation.json`. The two were compared for the default view and for a filtered slice (see [`05_qa_report.md`](05_qa_report.md)). Revenue never sums `payment_value` together with item values, and order-level averages are computed on `fact_orders` (one row per order), never on an item join.
+Each KPI was computed twice, independently: in pandas (`src/pipeline.py`, `src/analysis.py`) and in the dashboard's JavaScript. Since round 3, `src/validate.py` recomputes the headline KPIs, the filtered slice and the cohort matrix a third time from the raw CSVs, and again from the shipped `docs/data/*.json`, and exits with an error on any difference from `reports/validation.json`. The two were compared for the default view and for a filtered slice (see [`05_qa_report.md`](05_qa_report.md)). GMV never sums `payment_value` together with item values, and order-level averages are computed on `fact_orders` (one row per order), never on an item join.

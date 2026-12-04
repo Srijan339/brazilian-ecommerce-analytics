@@ -130,8 +130,10 @@
  },
  "customers": {
   "customers": 93358,
-  "repeat_rate": 0.03,
-  "orders_from_repeat": 0.0614,
+  "repeat_rate_distinct_days": 0.0216,
+  "repeat_rate_any_order": 0.03,
+  "orders_from_repeat_distinct_days": 0.0448,
+  "orders_from_repeat_any_order": 0.0614,
   "top3_states_order_share": 0.6655,
   "sp_order_share": 0.4198,
   "sp_aov": 142.46,
@@ -141,14 +143,24 @@
    "RO": 234.43
   },
   "spend_p50": 107.78,
-  "spend_p90": 317.99,
-  "repeat_rate_distinct_days": 0.0216
+  "spend_p90": 317.99
  },
  "sellers": {
   "active": 2970,
   "top10pct_share": 0.6629,
   "sp_seller_revenue_share": 0.6457,
-  "median_seller_revenue": 1038.62
+  "median_seller_revenue": 1038.62,
+  "multi_seller_order_share": 0.0132,
+  "multi_seller_orders": 1275,
+  "ranked_sellers": 627,
+  "ranked_share_of_sellers": 0.2111,
+  "ranked_share_of_seller_orders": 0.8347,
+  "ranked_late_rate_median": 0.0547,
+  "ranked_late_rate_p90": 0.1263,
+  "sellers_late_2x_overall": 52,
+  "sellers_late_2x_share_of_late_orders": 0.1103,
+  "sellers_late_2x_review": 3.805,
+  "ranked_other_review": 4.144
  },
  "payments": {
   "value_share": {
@@ -242,6 +254,10 @@
   "median_min_observed_days": 180,
   "color_cap": 0.02
  },
+ "findings_config": {
+  "min_state_orders": 100,
+  "min_seller_orders": 30
+ },
  "cohorts": {
   "end_date": "2018-08-29",
   "cohorts": 23,
@@ -254,15 +270,20 @@
   "month1_mean": 0.0048,
   "month0_median": 0.013,
   "max_cell_k1_plus": 0.0072,
-  "rate_90d_median": 0.0232,
-  "rate_180d_median": 0.0315,
-  "second_orders": 2801,
-  "median_days_to_second": 43.0,
-  "second_same_month_share": 0.417,
+  "rate_90d_median": 0.0131,
+  "rate_180d_median": 0.0188,
+  "second_orders": 2015,
+  "median_days_to_second": 106.0,
+  "second_same_month_share": 0.1727,
+  "second_orders_any": 2801,
+  "second_any_same_month_share": 0.417,
   "second_same_day_share": 0.296,
   "second_within_1h_share": 0.2845,
   "m0_second_same_day_share": 0.7098,
-  "m0_second_within_1h_share": 0.6824
+  "m0_second_within_1h_share": 0.6824,
+  "m0_repeaters": 1168,
+  "m0_same_day_only": 820,
+  "m0_same_day_only_share": 0.7021
  },
  "note": "Delivered orders only, unless a field says otherwise. Months with <10% of the median monthly orders are 'partial'."
 }

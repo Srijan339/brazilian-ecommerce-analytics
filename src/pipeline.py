@@ -261,7 +261,12 @@ def main():
             "avg_delivery_days": round(float(d.delivery_days.mean()), 2),
             "late_rate": round(float(d.is_late.mean()), 4),
             "avg_review": round(float(d.review_score.mean()), 3),
-            "repeat_customer_rate": round(float((d.groupby("customer_unique_id").size() > 1).mean()), 4),
+            # primary: a repeat customer has delivered orders on 2+ different purchase days (same-day second
+            # orders are mostly split checkouts, docs/07 7.5); secondary: any 2+ delivered orders (old rule)
+            "repeat_customer_rate_distinct_days": round(float((d.groupby("customer_unique_id").purchase_date.nunique() > 1).mean()), 4),
+            "repeat_customer_rate_any_order": round(float((d.groupby("customer_unique_id").size() > 1).mean()), 4),
+            "repeat_order_share_distinct_days": round(float(d.customer_unique_id.map(d.groupby("customer_unique_id").purchase_date.nunique() > 1).mean()), 4),
+            "repeat_order_share_any_order": round(float(d.customer_unique_id.map(d.groupby("customer_unique_id").size() > 1).mean()), 4),
             "avg_estimated_days": round(float((d.delivery_days - d.delay_days).mean()), 2),
             "avg_delay_when_late": round(float(d.delay_days[d.is_late == 1].mean()), 2),
             "review_late": round(float(d.review_score[d.is_late == 1].mean()), 3),

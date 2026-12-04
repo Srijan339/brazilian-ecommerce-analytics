@@ -39,6 +39,8 @@ Code: [`src/pipeline.py`](../src/pipeline.py). Run `python src/pipeline.py`. It 
 
 ## 2.3 Revenue rules
 
+> **Naming (round 3):** "revenue" in this section and in column names such as `order_revenue` means **GMV**: item price + freight, what customers paid. The dashboard and the later documents label it "GMV (item price + freight)". Olist's own revenue is its commission, which the dataset does not contain. The values are unchanged.
+
 | Measure | Definition | Included statuses |
 |---|---|---|
 | Product sales | Σ `order_items.price` | Order-status filter (default: delivered) |
