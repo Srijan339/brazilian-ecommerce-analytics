@@ -309,6 +309,7 @@
     return { W, svg, t: tip(el) };
   }
   const val = (v) => v != null && !isNaN(v);
+  OL.tip = tip; OL.textW = textW;
 
   // Line chart over months. o: {series:[{key,label,fmt}], yfmt, h, aria, extra(r)}
   OL.line = function (el, rows, o) {

@@ -1,0 +1,179 @@
+/* Olist dashboard — added features: choropleth map, theme toggle, CSV export,
+   weekday × hour heatmap, review vs delivery delay. Self-contained (shares only window.OL). */
+(function () {
+  const OL = window.OL, F = OL.fmt, IN = ['orders', 'items'];
+  const P = () => dash.params(), setP = (o) => dash.setParams(o);
+  const val = (v) => v != null && !isNaN(v);
+  const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+  // ---------- aggregations ----------
+  function wdhr(c) { // weekday / hour columns, parsed once
+    if (c.wd) return;
+    c.wd = new Int8Array(c.n); c.hr = new Int8Array(c.n);
+    c.ro.forEach((r, i) => { c.wd[i] = r.wd === '' || r.wd == null ? -1 : +r.wd; c.hr[i] = +r.hr || 0; });
+  }
+  OL.dowHour = function (S) {
+    wdhr(S.c);
+    const N = new Float64Array(168), R = new Float64Array(168);
+    for (const i of S.idx) { const d = S.c.wd[i]; if (d < 0) continue; const k = d * 24 + S.c.hr[i]; N[k]++; R[k] += S.rev[i]; }
+    const rows = [];
+    for (let d = 0; d < 7; d++) for (let h = 0; h < 24; h++) rows.push({ day: DAYS[d], hour: h, orders: N[d * 24 + h], revenue: R[d * 24 + h] });
+    return rows;
+  };
+  OL.reviewDelay = function (S) {
+    const O = S.c.O, lo = -20, hi = 20, N = new Map(), RS = new Map();
+    for (const i of S.idx) {
+      if (isNaN(O.dl[i]) || O.rv[i] <= 0) continue;
+      const d = Math.max(lo, Math.min(hi, Math.floor(O.dl[i])));
+      N.set(d, (N.get(d) || 0) + 1); RS.set(d, (RS.get(d) || 0) + O.rv[i]);
+    }
+    const rows = [];
+    for (let d = lo; d <= hi; d++) {
+      const n = N.get(d) || 0;
+      rows.push({ delay_days: d, bucket: d === lo ? '20+ days early' : d === hi ? '20+ days late' : d < 0 ? -d + ' days early' : d === 0 ? 'Estimated day' : d + ' days late',
+        reviews: n, review_avg: n >= 20 ? RS.get(d) / n : null });
+    }
+    return rows;
+  };
+
+  dash.calc('dow_hour', { inputs: IN, title: 'Orders by weekday and hour', description: 'Orders and revenue by purchase weekday and hour (local time of the timestamp).',
+    fn: (orders, items) => OL.dowHour(OL.sel(orders, items, dash.params())) });
+  dash.calc('review_delay', { inputs: IN, title: 'Review vs delivery delay', description: 'Average review score by days between actual and estimated delivery (negative = early). Days with fewer than 20 reviews are left blank.',
+    fn: (orders, items) => OL.reviewDelay(OL.sel(orders, items, dash.params())) });
+
+  // ---------- choropleth ----------
+  let metric = 'revenue';
+  const MET = {
+    revenue: { label: 'Revenue', fmt: F.brl2, short: F.brl },
+    orders: { label: 'Orders', fmt: F.int, short: F.intS },
+    deliv_days: { label: 'Avg delivery', fmt: F.days, short: (v) => F.d1(v) + ' d' },
+  };
+  dash.draw('c-choro', (el) => {
+    const rows = OL.get(el, 'states'); if (!rows) return;
+    const shapes = OL.get(el, 'brazil_states'); if (!shapes) return;
+    if (!Array.isArray(shapes) || !shapes.length) return OL.empty(el, 'Map shapes unavailable.');
+    el.replaceChildren();
+    const m = MET[metric], by = new Map(rows.map((r) => [r.state, r]));
+    const vs = rows.map((r) => r[metric]).filter(val), ext = d3.extent(vs);
+    const op = (metric === 'deliv_days' ? d3.scaleLinear() : d3.scaleSqrt()).domain(ext[0] === ext[1] ? [0, ext[1] || 1] : ext).range([0.12, 1]);
+    const col = metric === 'deliv_days' ? 'var(--cds-chart-status-critical)' : dash.colors[0];
+    const sel = P().state, t = OL.tip(el);
+    const svg = d3.select(el).append('svg').attr('class', 'ol-choro').attr('viewBox', `0 0 ${shapes[0].vw} ${shapes[0].vh}`)
+      .attr('role', 'img').attr('aria-label', `Map of Brazil, ${m.label.toLowerCase()} by customer state`);
+    const g = svg.append('g').selectAll('g').data(shapes).join('g')
+      .attr('class', (s) => 'ol-st' + (sel && sel !== s.state ? ' is-dim' : '') + (sel === s.state ? ' is-sel' : '') + (by.has(s.state) ? ' is-click' : ''));
+    g.append('path').attr('d', (s) => s.d).attr('fill-rule', 'evenodd').style('fill', col)
+      .style('fill-opacity', (s) => (by.has(s.state) && val(by.get(s.state)[metric]) ? op(by.get(s.state)[metric]) : 0.05));
+    g.filter((s) => +s.cells > 120).append('text').attr('class', 'ol-st-k').attr('x', (s) => s.cx).attr('y', (s) => s.cy).attr('text-anchor', 'middle').attr('dy', '0.35em')
+      .classed('on-dark', (s) => by.has(s.state) && op(by.get(s.state)[metric]) > 0.6).text((s) => s.state);
+    g.on('pointermove', (ev, s) => {
+      const r = by.get(s.state);
+      t.show(ev, s.state, r ? [[m.label, m.fmt(r[metric])], ['Orders', F.int(r.orders)], ['Revenue', F.brl2(r.revenue)],
+        ['Avg delivery', r.deliv_days == null ? '—' : F.days(r.deliv_days)], ['Late rate', r.late_rate == null ? '—' : F.pct(r.late_rate)]] : [['No orders', '']]);
+    }).on('pointerleave', () => t.hide())
+      .on('click', (ev, s) => { if (by.has(s.state)) setP({ state: sel === s.state ? '' : s.state }); });
+    const lg = document.createElement('div'); lg.className = 'ol-legend';
+    const a = document.createElement('span'); a.textContent = m.short(ext[0]);
+    const bar = document.createElement('i'); bar.style.background = `linear-gradient(90deg, color-mix(in srgb, ${col} 12%, transparent), ${col})`;
+    const b = document.createElement('span'); b.textContent = m.short(ext[1]);
+    lg.append(a, bar, b); el.append(lg);
+  });
+  document.querySelectorAll('.ol-segb').forEach((b) => b.addEventListener('click', () => {
+    metric = b.dataset.metric;
+    document.querySelectorAll('.ol-segb').forEach((x) => { const on = x.dataset.metric === metric; x.classList.toggle('is-on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+    dash.draw('c-choro');
+  }));
+
+  // ---------- weekday × hour heatmap ----------
+  dash.draw('c-heat', (el) => {
+    const rows = OL.get(el, 'dow_hour'); if (!rows) return;
+    if (!rows.some((r) => r.orders > 0)) return OL.empty(el);
+    el.replaceChildren();
+    const W = Math.max(300, el.clientWidth), left = 38, top = 6, bottom = 22, ch = 24, H = top + ch * 7 + bottom, cw = (W - left - 4) / 24;
+    const t = OL.tip(el), max = d3.max(rows, (r) => r.orders) || 1;
+    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', 'Heatmap of orders by weekday and hour');
+    svg.append('g').attr('class', 'ol-ax').selectAll('text').data(DAYS).join('text').attr('x', left - 6).attr('y', (d, i) => top + i * ch + ch / 2).attr('dy', '0.32em').attr('text-anchor', 'end').text((d) => d);
+    const step = cw < 18 ? 6 : 3;
+    svg.append('g').attr('class', 'ol-ax').selectAll('text').data(d3.range(0, 24, step)).join('text').attr('x', (h) => left + h * cw + cw / 2).attr('y', H - 6).attr('text-anchor', 'middle').text((h) => h + 'h');
+    svg.append('g').selectAll('rect').data(rows).join('rect')
+      .attr('x', (r) => left + r.hour * cw + 1).attr('y', (r) => top + DAYS.indexOf(r.day) * ch + 1).attr('width', Math.max(1, cw - 2)).attr('height', ch - 2).attr('rx', 3)
+      .style('fill', dash.colors[0]).style('fill-opacity', (r) => 0.06 + 0.94 * (r.orders / max))
+      .on('pointermove', (ev, r) => t.show(ev, `${r.day} ${String(r.hour).padStart(2, '0')}:00–${String(r.hour).padStart(2, '0')}:59`, [['Orders', F.int(r.orders)], ['Revenue', F.brl2(r.revenue)]]))
+      .on('pointerleave', () => t.hide());
+  });
+
+  // ---------- review vs delivery delay ----------
+  dash.draw('c-rev-delay', (el) => {
+    const all = OL.get(el, 'review_delay'); if (!all) return;
+    const rows = all.filter((r) => val(r.review_avg));
+    if (!rows.length) return OL.empty(el);
+    el.replaceChildren();
+    const W = Math.max(300, el.clientWidth), H = 240, left = 34, right = 12, top = 12, bottom = 34;
+    const x = d3.scaleLinear().domain([-20.5, 20.5]).range([left, W - right]);
+    const y = d3.scaleLinear().domain([1, 5]).range([H - bottom, top]);
+    const r = d3.scaleSqrt().domain([0, d3.max(rows, (d) => d.reviews)]).range([2, 9]);
+    const t = OL.tip(el), bad = 'var(--cds-chart-status-critical)';
+    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', 'Average review score by days late or early');
+    svg.append('g').selectAll('line').data([1, 2, 3, 4, 5]).join('line').attr('class', 'ol-gl').attr('x1', left).attr('x2', W - right).attr('y1', y).attr('y2', y);
+    svg.append('g').attr('class', 'ol-ax').selectAll('text').data([1, 2, 3, 4, 5]).join('text').attr('x', left - 8).attr('y', y).attr('dy', '0.32em').attr('text-anchor', 'end').text((v) => v + '★');
+    const ticks = W < 420 ? [-20, -10, 0, 10, 20] : [-20, -15, -10, -5, 0, 5, 10, 15, 20];
+    svg.append('g').attr('class', 'ol-ax').selectAll('text').data(ticks).join('text').attr('x', x).attr('y', H - bottom + 16).attr('text-anchor', 'middle')
+      .text((v) => (v === 0 ? '0' : v < 0 ? v + 'd' : '+' + v + 'd'));
+    svg.append('text').attr('class', 'ol-ax').attr('x', (left + W - right) / 2).attr('y', H - 4).attr('text-anchor', 'middle').text('← early · days vs estimated delivery · late →');
+    svg.append('line').attr('class', 'ol-rule').style('opacity', 1).attr('x1', x(0.5)).attr('x2', x(0.5)).attr('y1', top).attr('y2', H - bottom);
+    svg.append('path').attr('class', 'ol-line').style('stroke', 'var(--cds-chart-muted)')
+      .attr('d', d3.line().x((d) => x(d.delay_days)).y((d) => y(d.review_avg))(rows));
+    svg.append('g').selectAll('circle').data(rows).join('circle').attr('cx', (d) => x(d.delay_days)).attr('cy', (d) => y(d.review_avg)).attr('r', (d) => r(d.reviews))
+      .style('fill', (d) => (d.delay_days >= 1 ? bad : dash.colors[0])).style('fill-opacity', 0.85)
+      .on('pointermove', (ev, d) => t.show(ev, d.bucket, [['Avg review', F.d2(d.review_avg)], ['Reviewed orders', F.int(d.reviews)]]))
+      .on('pointerleave', () => t.hide());
+  });
+
+  // ---------- CSV export ----------
+  OL.saveFile = window.OL_SAVE || (async (filename, data) => {
+    const dl = window.claude && (await claude.use('downloads'));
+    if (!dl) throw new Error('Downloads are not available here');
+    await dl.save({ filename, data });
+  });
+  const cell = (v) => {
+    if (v == null || (typeof v === 'number' && isNaN(v))) return '';
+    let s = typeof v === 'number' ? String(Math.round(v * 1e4) / 1e4) : String(v);
+    if (typeof v !== 'number' && /^[=+\-@]/.test(s)) s = "'" + s;
+    return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  };
+  OL.toCSV = (rows) => {
+    const cols = Object.keys(rows[0] || {}).filter((k) => !['d', 'vw', 'vh'].includes(k));
+    return [cols.join(','), ...rows.map((r) => cols.map((c) => cell(r[c])).join(','))].join('\n');
+  };
+  document.querySelectorAll('.ol-dl').forEach((b) => b.addEventListener('click', async () => {
+    const d = dash.data(b.dataset.export);
+    if (d.status !== 'ok' || !Array.isArray(d.data) || !d.data.length) return;
+    const p = P(), tag = [p.from, p.to, p.cat, p.state, p.scope].filter(Boolean).join('_');
+    b.classList.add('is-busy');
+    try { await OL.saveFile(`olist_${b.dataset.export}_${tag}.csv`, OL.toCSV(d.data)); } catch (e) { /* declined or unavailable */ }
+    b.classList.remove('is-busy');
+  }));
+  if (!window.OL_SAVE && window.claude) {
+    claude.use('downloads').then((dl) => { if (!dl) document.querySelectorAll('.ol-dl').forEach((b) => { b.hidden = true; }); });
+  }
+
+  // ---------- light / dark toggle ----------
+  const lum = (c) => { const m = (c.match(/[\d.]+/g) || [0, 0, 0]).map(Number); return (0.299 * m[0] + 0.587 * m[1] + 0.114 * m[2]) / 255; };
+  const roots = () => document.querySelectorAll('.ol');
+  const mode = () => { const r = document.querySelector('.ol'); return r && lum(getComputedStyle(r).color) > 0.5 ? 'dark' : 'light'; };
+  function syncTheme() {
+    const m = mode();
+    document.querySelectorAll('.ol-theme').forEach((b) => {
+      b.setAttribute('aria-pressed', m === 'dark' ? 'true' : 'false');
+      b.querySelectorAll('[data-mode]').forEach((s) => { s.hidden = s.dataset.mode === m; });
+    });
+  }
+  function setTheme(m) {
+    roots().forEach((r) => { r.classList.toggle('ol-dark', m === 'dark'); r.classList.toggle('ol-light', m === 'light'); });
+    try { localStorage.setItem('ol-theme', m); } catch (e) { /* storage blocked */ }
+    syncTheme(); dash.draw('c-choro'); dash.draw('c-heat');
+  }
+  document.querySelectorAll('.ol-theme').forEach((b) => b.addEventListener('click', () => setTheme(mode() === 'dark' ? 'light' : 'dark')));
+  let saved = null; try { saved = localStorage.getItem('ol-theme'); } catch (e) { /* storage blocked */ }
+  if (saved === 'dark' || saved === 'light') setTheme(saved); else syncTheme();
+})();

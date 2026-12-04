@@ -1,0 +1,30 @@
+/* Added features: header row, theme toggle, export buttons, map controls, choropleth. */
+.ol-headrow { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--cds-gap-md); }
+.ol-theme, .ol-dl, .ol-segb { font: inherit; font-size: var(--cds-font-size-caption); color: var(--color-fg); background-color: var(--color-panel);
+  border: 1px solid var(--color-border-line); border-radius: 999px; padding: 4px 12px; cursor: pointer; white-space: nowrap; }
+.ol-theme:focus-visible, .ol-dl:focus-visible, .ol-segb:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 2px; }
+.ol-panel { position: relative; }
+.ol-ph { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--cds-gap-sm); }
+.ol-dl { padding: 2px 10px; color: var(--color-fg-muted); }
+.ol-dl:hover { color: var(--color-fg); }
+.ol-dl.is-busy { opacity: 0.5; }
+.ol-seg { display: inline-flex; gap: 4px; flex-wrap: wrap; margin-bottom: var(--cds-gap-sm); }
+.ol-segb.is-on { background-color: var(--color-fg); color: var(--color-bg); border-color: var(--color-fg); }
+.ol-choro { width: 100%; height: auto; max-height: 520px; display: block; margin: 0 auto; }
+.ol-st path { stroke: var(--color-panel); stroke-width: 1.5; transition: fill-opacity .3s; }
+.ol-st:hover path { stroke: var(--color-fg); stroke-width: 2.5; }
+.ol-st.is-sel path { stroke: var(--color-fg); stroke-width: 3.5; }
+.ol-st-k { font-size: 20px; font-weight: 600; fill: var(--color-fg); pointer-events: none; font-family: var(--font-anthropic-sans); }
+.ol-st-k.on-dark { fill: #fff; }
+.ol-legend { display: flex; align-items: center; gap: 8px; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); justify-content: center; margin-top: 6px; }
+.ol-legend i { display: inline-block; width: 140px; height: 8px; border-radius: 4px; }
+.ol-map-chart { min-height: 320px; }
+
+/* Manual theme override (default follows the viewer's theme) */
+.ol.ol-dark { --color-fg: #ececec; --color-fg-muted: #a3a3a3; --color-bg: #151515; --color-panel: #1f1f1f; --color-border-line: #343434;
+  --cds-text-secondary: #a3a3a3; --cds-chart-grid: #2b2b2b; --cds-chart-axis: #555; --cds-chart-muted: #5a5a5a; --cds-chart-reference: #888;
+  --cds-surface-popover: #262626; --cds-border: #3a3a3a; }
+.ol.ol-light { --color-fg: #1a1a1a; --color-fg-muted: #5f6368; --color-bg: #f7f7f5; --color-panel: #ffffff; --color-border-line: #e3e3df;
+  --cds-text-secondary: #5f6368; --cds-chart-grid: #ececea; --cds-chart-axis: #b9bcc0; --cds-chart-muted: #c4c7cc; --cds-chart-reference: #8a8d91;
+  --cds-surface-popover: #fff; --cds-border: #e3e3df; }
+.ol.ol-dark, .ol.ol-light { background: var(--color-bg); color: var(--color-fg); padding: var(--cds-pad-lg); border-radius: var(--cds-radius); }

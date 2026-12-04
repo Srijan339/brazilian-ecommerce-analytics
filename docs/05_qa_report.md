@@ -1,6 +1,6 @@
 # 5. Dashboard QA report
 
-Tested 2026-12-04 on the live Claude dashboard and on the standalone build (`dashboard/index.html`, Chromium/Edge, 1280–1360 px wide). Only tests that were actually run are marked as passed.
+Round 1 (v1) was tested 2026-12-04 on the live Claude dashboard and the standalone build (`dashboard/index.html`, Chromium/Edge, 1280–1360 px). Round 2 (new features plus the GitHub Pages site in `docs/`) is in sections 5.6–5.8. Only tests that were actually run are marked as passed.
 
 ## 5.1 Data accuracy (dashboard vs independent pandas calculation)
 
@@ -51,6 +51,55 @@ Tested 2026-12-04 on the live Claude dashboard and on the standalone build (`das
 * Each filter change re-filters about 99k orders and 113k items once per filter combination; the results are cached (12 entries) and shared by 15 calculations.
 * **Recommended optimisations:** encode category and state as integer codes (≈ −40% size); serve the CSVs gzip-compressed (orders.csv shrinks 4.0×, measured); pre-aggregate a month × state × category cube for the unfiltered view.
 
-## 5.5 Final status
+## 5.5 Final status (round 1)
 
 **Pass, with the open items above.** All data-accuracy checks that were run match the independent pandas calculation, and the six defects found were fixed and re-verified.
+
+## 5.6 Round 2: new features and the GitHub Pages build (`docs/`)
+
+Tested 2026-12-04 by serving `docs/` with `python -m http.server`. Browser runs used the Claude desktop browser pane (≈800–1024 px wide, and 375 × 812 mobile emulation) plus headless Edge 158 via the DevTools protocol (`src/screenshots.mjs`) at 1440 px and 390 px.
+
+| Check | Pages build (`docs/`) | Original dashboard / pandas | Status |
+|---|---:|---:|---|
+| Orders · revenue · AOV · customers | 96,478 · R$15,419,773.75 · R$159.83 · 93,358 | identical | ✅ Pass |
+| Avg review · late rate · review late vs on time | 4.16 · 6.8% · 2.27 / 4.29 | identical | ✅ Pass |
+| **Filtered slice** bed_bath_table × SP × 2017, set through the UI (map click + dropdowns) | R$235,620.48 · 1,891 orders · 1,840 customers | identical | ✅ Pass |
+| Sales, Products, Delivery and Review KPIs | R$13.22M product · R$2.20M freight · 110,197 items · 2,970 sellers · 12.6 d · 93.2% on time | match round 1 | ✅ Pass |
+
+| Test | Result |
+|---|---|
+| All 6 tabs: every chart draws (3 + 6 + 5 + 4 + 6 + 5 = 29 charts and the 20-row table), no empty states, no stuck skeletons | ✅ Pass (desktop and 375 px) |
+| Console errors on load, tab switching, filtering, theme switch, export | ✅ None |
+| Choropleth: 27 states; clicking SP sets the state filter, adds a "State SP ×" chip, outlines SP and dims the other 26 tiles in the tile map | ✅ Pass |
+| Choropleth metric toggle (revenue / orders / avg delivery days) redraws the colours and the legend | ✅ Pass (tested in the `dashboard/` standalone build; the Pages build runs the same extras.js) |
+| Weekday × hour heatmap: 168 cells, tooltips give orders + revenue | ✅ Pass |
+| Review vs delivery delay: one dot per day from −20 to +20, sized by reviews, late days in red | ✅ Pass (4.14★ at 5 days early, 4.04★ on the estimated day, 3.81★ at 1 day late) |
+| **CSV export** (states, customer frequency, heatmap, review-delay) under active filters | ✅ Pass: file names carry the filters (`olist_states_2017-01_2017-12_bed_bath_table_SP_delivered.csv`), contents match the filtered calcs (SP row = 1,891 orders, R$235,620.48), 168 heatmap rows |
+| Export in the Claude artifact | Uses the runtime's `downloads` capability; the button hides itself if the capability is unavailable (code path reviewed, not clicked in the live artifact) |
+| Theme toggle: dark default → light → saved across reloads; `?theme=light` URL option | ✅ Pass |
+| Active filter pills glow; chips clear filters; Reset restores defaults (96,478 orders) | ✅ Pass |
+| Count-up KPIs on load and on filter change; final value equals the formatted figure | ✅ Pass (after the fix in defect 9) |
+| Animated tab underline follows the active tab | ✅ Pass |
+| Mobile 375–390 px: single column, no horizontal page overflow, filter bar scrolls sideways (1,303 px of content in a 375 px bar), tabs scroll | ✅ Pass |
+| `prefers-reduced-motion` disables animations | ⚪ CSS rule present, not tested with the OS setting |
+| Keyboard: tab arrows, focus rings on pills and buttons | ⚪ Focus styles reviewed visually; full keyboard pass not run |
+
+## 5.7 Round 2 defects found and fixed
+
+| # | Severity | Defect | Fix |
+|---|---|---|---|
+| 7 | Medium | Bento spans set with `#id` selectors outranked the mobile media query, so phones got a 7-track grid with 0-px columns | Spans use `[id="…"]` selectors with lower specificity; mobile rules win |
+| 8 | Medium | Bar gradients rendered grey: the SVG `<linearGradient>` defs sat outside the themed root, so `var(--g1)` was undefined | Defs moved inside `.ol` |
+| 9 | Medium | Count-up showed fractions mid-animation ("93,245.9075851") because the integer formatter got interpolated floats | Integer formats round each frame |
+| 10 | Low | At 800–1180 px the sticky filter bar wrapped to two rows and covered panel titles | Sticky only above 1180 px |
+| 11 | Low | Delivery tab bento rows didn't add up to 12 columns (gaps beside two charts) | Delivery histogram spans 4 columns |
+| 12 | Low | Deep links (`#customers`) scrolled the page to the section anchor under the sticky header | Hash re-set with `history.replaceState`; page opens at the top with the tab selected |
+
+## 5.8 Performance (Pages build)
+
+* Payload: `orders.json` 6.5 MB + `items.json` 3.0 MB (columnar, text columns dictionary-coded) + 30 KB shapes. GitHub Pages serves them gzip-compressed. The CSV extracts were 6.9 + 4.5 MB.
+* The JS engine is unchanged (`core.js`, `pages.js`, `extras.js` are concatenated into `app.js` by `src/build_docs.py`), so the filter-cache behaviour in 5.4 still applies.
+
+## 5.9 Final status (round 2)
+
+**Pass.** Every number checked on the Pages build matches the original dashboard and the pandas reference, including the filtered slice. Cross-filtering, CSV export, both themes and the mobile layout work, and the six round-2 defects were fixed and re-verified. Open items: an OS-level reduced-motion test and a full keyboard-only pass.

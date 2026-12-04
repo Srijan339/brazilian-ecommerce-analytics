@@ -1,10 +1,24 @@
-# Raw Olist data (download from Kaggle; see data/raw/README.md)
+# Raw Olist data (large; download from Kaggle, see data/raw/README.md)
 /*.csv
 data/raw/*.csv
+data/raw/*.zip
 data/processed/
+# Derived extracts that ARE committed: dashboard/data/*.csv, docs/data/*.json
+
 # Python
 __pycache__/
 *.pyc
 .venv/
+venv/
+.ipynb_checkpoints/
+
+# Node / OS / editors
+node_modules/
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
+
 # Local tooling
 .claude/

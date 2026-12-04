@@ -1,7 +1,7 @@
 /* Standalone runtime: a small stand-in for the Claude dashboard API (dash.*) so the same
    page.html / core.js / pages.js run on GitHub Pages or any static server. */
 (function () {
-  const SOURCES = { orders: 'data/orders.csv', items: 'data/items.csv' };
+  const SOURCES = { orders: 'data/orders.csv', items: 'data/items.csv', brazil_states: 'data/brazil_states.json' };
   const DEFAULTS = { from: '2016-09', to: '2018-10', cat: '', state: '', scope: 'delivered' };
   const store = {}, calcs = {}, draws = {}, listeners = [];
   let params = Object.assign({}, DEFAULTS, JSON.parse(sessionStorage.getItem('ol-params') || '{}'));
@@ -10,7 +10,7 @@
   function load(id) {
     if (store[id]) return;
     store[id] = { status: 'loading', data: [] };
-    d3.csv(SOURCES[id]).then((rows) => { store[id] = { status: 'ok', data: rows }; schedule(); })
+    (SOURCES[id].endsWith('.json') ? d3.json(SOURCES[id]) : d3.csv(SOURCES[id])).then((rows) => { store[id] = { status: 'ok', data: rows }; schedule(); })
       .catch((e) => { store[id] = { status: 'error', data: [], message: String(e) }; schedule(); });
   }
   function data(id) {
@@ -43,7 +43,7 @@
 
   window.dash = {
     data, calc: (id, o) => { calcs[id] = { inputs: o.inputs, fn: o.fn, key: null, ins: [] }; },
-    draw: (name, fn) => { draws[name] = typeof fn === 'function' ? fn : fn.update; schedule(); },
+    draw: (name, fn) => { if (fn) draws[name] = typeof fn === 'function' ? fn : fn.update; schedule(); },
     onData: (fn) => { listeners.push(fn); schedule(); },
     params: () => Object.assign({}, params),
     setParams: (o) => { Object.assign(params, o); sessionStorage.setItem('ol-params', JSON.stringify(params)); schedule(); },
@@ -51,6 +51,11 @@
     setLink: (id) => { history.replaceState(null, '', '#' + id); },
     refresh: () => {},
     colors: ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)'],
+  };
+
+  window.OL_SAVE = async (filename, data) => {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'text/csv' }));
+    a.download = filename; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
 
   // Mount page.html into #dash-root, then run its scripts in order.

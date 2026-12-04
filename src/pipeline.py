@@ -220,6 +220,8 @@ def main():
         "ins": fo.order_id.map(inst).astype("Int64"),
         "dd": r(fo.delivery_days, 1), "dl": r(fo.delay_days, 1), "lt": fo.is_late.astype("Int64"),
         "rv": fo.review_score.astype("Int64"),
+        "wd": fo.order_purchase_timestamp.dt.weekday,  # 0 = Monday
+        "hr": fo.order_purchase_timestamp.dt.hour,
     })
     ex.to_csv(dash / "orders.csv", index=False)
     ix = pd.DataFrame({"o": it.order_id.map(order_idx), "cat": it.category, "p": it.price.round(2),

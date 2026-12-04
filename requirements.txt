@@ -1,2 +1,4 @@
+# Data pipeline (src/pipeline.py, analysis.py, build_geo.py, build_docs.py)
 pandas>=2.0
 numpy>=1.24
+# Serving and screenshots need no Python packages: python -m http.server, Node 22+ for src/screenshots.mjs
