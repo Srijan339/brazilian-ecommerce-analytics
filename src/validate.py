@@ -19,6 +19,8 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 REF = json.loads((ROOT / "reports" / "validation.json").read_text())
+# cohort settings: the one definition, written by analysis.py and shipped to the dashboard
+CFG = json.loads((ROOT / "reports" / "eda_summary.json").read_text())["cohort_config"]
 EXTRA_TRANSLATION = {"pc_gamer": "pc_gamer",
                      "portateis_cozinha_e_preparadores_de_alimentos": "portable_kitchen_food_preparers"}
 SLICE = REF["reference_slice_bed_bath_table_SP_2017"]["filters"]
@@ -88,8 +90,9 @@ def from_raw(raw):
 
 
 # ------------------------------------------- cohorts: plain loop, unlike analysis.py's groupby
-def cohorts_loop(rows, max_k=12):
+def cohorts_loop(rows):
     """rows: delivered orders in purchase order, (customer, state, 'YYYY-MM', day). Returns {state|'': {cohort: row}}."""
+    max_k = CFG["max_k"]
     mnum = lambda m: int(m[:4]) * 12 + int(m[5:7]) - 1
     first, seen, gaps = {}, {}, {}
     end_day = None
@@ -113,10 +116,12 @@ def cohorts_loop(rows, max_k=12):
         for month, r in tab.items():
             last = pd.Period(month, "M").end_time.normalize()
             r["counts"] = [c if mnum(month) + k <= end_mn else None for k, c in enumerate(r["counts"])]
-            for w in (90, 180):
+            for w in CFG["windows"]:
                 r[f"repeat_{w}d"] = sum(g <= w for g in r["gaps"]) if last + pd.Timedelta(days=w) <= end_day else None
             r["second_orders"] = len(r["gaps"])
-            r["median_days_to_second"] = float(np.median(r["gaps"])) if r["gaps"] else None
+            long_enough = last + pd.Timedelta(days=CFG["median_min_observed_days"]) <= end_day
+            r["median_days_to_second"] = float(np.median(r["gaps"])) if r["gaps"] and long_enough else None
+            r["greyed"] = r["customers"] < CFG["min_cohort"] or month < CFG["grey_before"]
             del r["gaps"]
         out[key] = tab
     return out
@@ -128,7 +133,7 @@ def check_cohorts(prefix, got):
         check(f"{prefix}.cohorts.{ref_key}.cohort_list", sorted(got[key]), sorted(ref))
         for c, r in ref.items():
             g = got[key].get(c, {})
-            for f in ("customers", "counts", "repeat_90d", "repeat_180d", "second_orders", "median_days_to_second"):
+            for f in ("customers", "counts", *[f"repeat_{w}d" for w in CFG["windows"]], "second_orders", "median_days_to_second", "greyed"):
                 check(f"{prefix}.cohorts.{ref_key}.{c}.{f}", g.get(f), r[f], 1 if f == "median_days_to_second" else None)
 
 
@@ -184,6 +189,7 @@ def main():
     if raw is None:
         sys.exit("Raw Olist CSVs not found: pass --raw or put them in data/raw/")
 
+    check("config.validation_json_matches_eda_summary", REF["cohorts"]["config"], CFG)
     k, sl, status, co = from_raw(raw)
     compare_kpis("raw", k, "reference_delivered_all_months", sl)
     check("raw.status_counts", status, REF["reference_status_counts_all_months"])

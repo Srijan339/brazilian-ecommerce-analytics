@@ -45,7 +45,7 @@ Revenue per Customer = DIVIDE ( [Total Revenue], [Total Customers] )
 | Customer Distribution | Customers by state | SP 42% of orders | — | Concentration risk |
 | Cohort Retention, month k | Customers whose first delivered order was in cohort month c and who placed another delivered order in month c + k, ÷ cohort size. Blank once c + k is after the last delivered purchase | Median month 1: 0.49% (`eda_summary.cohorts.month1_median`) | — | Full method in [07_cohort_methodology.md](07_cohort_methodology.md) |
 | 90 / 180-Day Repeat Rate | Customers with a second delivered order within 90 / 180 days of the first, ÷ cohort size (cohorts with a complete window only) | Medians 2.32% / 3.15% (`cohorts.rate_90d_median`, `rate_180d_median`) | — | Cumulative, so not comparable with a single month cell |
-| Days to Second Order | Days between the first and second delivered purchase dates | Median 29 (`cohorts.median_days_to_second`) | — | Biased low for recent cohorts (right-censoring) |
+| Days to Second Order | Days between the first and second delivered purchase dates | Median 43, cohorts observed ≥ 180 days (`cohorts.median_days_to_second`) | — | Not shown for cohorts with a shorter history (right-censoring) |
 
 ```dax
 Customer Order Count = CALCULATE ( DISTINCTCOUNT ( fact_orders[order_id] ), fact_orders[order_status] = "delivered" )

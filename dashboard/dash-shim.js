@@ -1,7 +1,7 @@
 /* Standalone runtime: a small stand-in for the Claude dashboard API (dash.*) so the same
    page.html / core.js / pages.js run on GitHub Pages or any static server. */
 (function () {
-  const SOURCES = { orders: 'data/orders.csv', items: 'data/items.csv', brazil_states: 'data/brazil_states.json' };
+  const SOURCES = { orders: 'data/orders.csv', items: 'data/items.csv', brazil_states: 'data/brazil_states.json', eda_summary: 'data/eda_summary.json' };
   const store = {}, calcs = {}, draws = {}, listeners = [];
   // Defaults come from core.js (OL.DEFAULTS), which loads after this file, so params start lazily.
   let params = null;

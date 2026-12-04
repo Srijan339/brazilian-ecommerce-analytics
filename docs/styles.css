@@ -147,7 +147,7 @@ body:has(.ol-light) { background: #F6F5FB; }
 .ol-scroll-x { overflow-x: auto; }
 .ol-co-v { font-size: 11px; fill: var(--color-fg); font-variant-numeric: tabular-nums; }
 .ol-co-v.on-dark { fill: #fff; }
-.ol-co-row.is-grey .ol-co-v, .ol-co-row.is-grey .ol-ax, .ol-co-s.is-recent { fill: var(--color-fg-muted); }
+.ol-co-row.is-grey .ol-co-v, .ol-co-row.is-grey .ol-ax { fill: var(--color-fg-muted); }
 .ol-co-row.is-grey .ol-co-v, .ol-co-row.is-grey .ol-ax { font-style: italic; }
 .ol-co-legend { flex-wrap: wrap; justify-content: flex-start; }
 .ol-co-key { flex-basis: 100%; }

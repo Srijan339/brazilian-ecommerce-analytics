@@ -141,7 +141,8 @@
    "RO": 234.43
   },
   "spend_p50": 107.78,
-  "spend_p90": 317.99
+  "spend_p90": 317.99,
+  "repeat_rate_distinct_days": 0.0216
  },
  "sellers": {
   "active": 2970,
@@ -230,6 +231,17 @@
   },
   "late_share_of_negative": 0.3245
  },
+ "cohort_config": {
+  "max_k": 12,
+  "min_cohort": 300,
+  "grey_before": "2017-01",
+  "windows": [
+   90,
+   180
+  ],
+  "median_min_observed_days": 180,
+  "color_cap": 0.02
+ },
  "cohorts": {
   "end_date": "2018-08-29",
   "cohorts": 23,
@@ -245,8 +257,12 @@
   "rate_90d_median": 0.0232,
   "rate_180d_median": 0.0315,
   "second_orders": 2801,
-  "median_days_to_second": 29.0,
-  "second_same_month_share": 0.417
+  "median_days_to_second": 43.0,
+  "second_same_month_share": 0.417,
+  "second_same_day_share": 0.296,
+  "second_within_1h_share": 0.2845,
+  "m0_second_same_day_share": 0.7098,
+  "m0_second_within_1h_share": 0.6824
  },
  "note": "Delivered orders only, unless a field says otherwise. Months with <10% of the median monthly orders are 'partial'."
 }

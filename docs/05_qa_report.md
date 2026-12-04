@@ -131,3 +131,12 @@ Tested 2026-12-04. Browsers actually run: the Claude desktop browser pane (Chrom
 
 **Defaults:** the default filter range is now one constant, `OL.DEFAULTS` in `dashboard/core.js`, read by `src/web/runtime.js`, `dashboard/dash-shim.js` and `dashboard/extras.js`.
 
+
+### 5.10.1 Phase 2 follow-ups
+
+| ID | Test | Expected | Actual | Status | Evidence | Open issue |
+|---|---|---|---|---|---|---|
+| P2-15 | Median days to 2nd order blank for cohorts observed < 180 days | "—" from Mar 2018 on | Mar–Aug 2018 show "—"; Feb 2018 (observed 182 days) shows 1 | ✅ Pass | browser DOM read | — |
+| P2-16 | Cohort settings defined once (`COHORT_CONFIG` → `eda_summary.json` → dashboard, legend, validate.py) | No copies in JS/HTML | `OL.COHORT` removed; legend reads "under 300 customers or before Jan 2017 … 180 days" from the config | ✅ Pass | code + browser | — |
+| P2-17 | validate.py checks greyed rows and that validation.json's config matches | Pass; fails if config changes in the shipped data | 1041/1041; with `min_cohort` set to 200 in `docs/data/eda_summary.json`: SP Jan 2017 (277 customers) greyed flag mismatches, exit 1; file restored | ✅ Pass | console | — |
+| P2-18 | Automated engine check `node src/screenshots.mjs --engine` | Serves docs/, dumps engine numbers headless, runs validate.py --engine | Headless Edge, 8 s, 1041/1041, exit 0 | ✅ Pass | console | Chromium only |

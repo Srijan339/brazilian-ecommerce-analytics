@@ -82,9 +82,18 @@
     "items.csv": 112650
   },
   "cohorts": {
-    "definition": "Customer cohorts by month of first DELIVERED order (customer_unique_id).\n\nd: delivered orders with customer_unique_id, customer_state, purchase_month, order_purchase_timestamp.\nCell k: customers of the cohort with another delivered order in calendar month cohort+k\n(k = 0 means a second delivered order in the cohort month itself). A cell is right-censored\n(None) when cohort+k is after the month of the last delivered purchase. 90/180-day repeat\ncounts are None when the cohort's last day + window is after that date.\nstate: keep customers whose FIRST delivered order went to this customer state.",
-    "max_k": 12,
-    "min_cohort": 300,
+    "definition": "Customer cohorts by month of first DELIVERED order (customer_unique_id).\n\nd: delivered orders with customer_unique_id, customer_state, purchase_month, order_purchase_timestamp.\nCell k: customers of the cohort with another delivered order in calendar month cohort+k\n(k = 0 means a second delivered order in the cohort month itself). A cell is right-censored\n(None) when cohort+k is after the month of the last delivered purchase. 90/180-day repeat\ncounts are None when the cohort's last day + window is after that date. The median days to the\nsecond order is None unless the cohort's last day + median_min_observed_days is on or before that date.\nstate: keep customers whose FIRST delivered order went to this customer state.",
+    "config": {
+      "max_k": 12,
+      "min_cohort": 300,
+      "grey_before": "2017-01",
+      "windows": [
+        90,
+        180
+      ],
+      "median_min_observed_days": 180,
+      "color_cap": 0.02
+    },
     "all_states": {
       "end_date": "2018-08-29",
       "end_month": "2018-08",
@@ -824,7 +833,7 @@
           "rate_90d": 0.019782,
           "rate_180d": null,
           "second_orders": 162,
-          "median_days_to_second": 10.5,
+          "median_days_to_second": null,
           "greyed": false
         },
         {
@@ -865,7 +874,7 @@
           "rate_90d": 0.017016,
           "rate_180d": null,
           "second_orders": 129,
-          "median_days_to_second": 25.0,
+          "median_days_to_second": null,
           "greyed": false
         },
         {
@@ -906,7 +915,7 @@
           "rate_90d": 0.016139,
           "rate_180d": null,
           "second_orders": 109,
-          "median_days_to_second": 20.0,
+          "median_days_to_second": null,
           "greyed": false
         },
         {
@@ -947,7 +956,7 @@
           "rate_90d": null,
           "rate_180d": null,
           "second_orders": 70,
-          "median_days_to_second": 15.0,
+          "median_days_to_second": null,
           "greyed": false
         },
         {
@@ -988,7 +997,7 @@
           "rate_90d": null,
           "rate_180d": null,
           "second_orders": 88,
-          "median_days_to_second": 2.0,
+          "median_days_to_second": null,
           "greyed": false
         },
         {
@@ -1029,12 +1038,12 @@
           "rate_90d": null,
           "rate_180d": null,
           "second_orders": 34,
-          "median_days_to_second": 2.0,
+          "median_days_to_second": null,
           "greyed": false
         }
       ],
       "second_orders": 2801,
-      "median_days_to_second": 29.0,
+      "median_days_to_second": 43.0,
       "second_same_month_share": 0.417
     },
     "state_SP": {
@@ -1735,7 +1744,7 @@
           "rate_90d": 0.020202,
           "rate_180d": null,
           "second_orders": 73,
-          "median_days_to_second": 12.0,
+          "median_days_to_second": null,
           "greyed": false
         },
         {
@@ -1776,7 +1785,7 @@
           "rate_90d": 0.018608,
           "rate_180d": null,
           "second_orders": 63,
-          "median_days_to_second": 33.0,
+          "median_days_to_second": null,
           "greyed": false
         },
         {
@@ -1817,7 +1826,7 @@
           "rate_90d": 0.018236,
           "rate_180d": null,
           "second_orders": 57,
-          "median_days_to_second": 20.0,
+          "median_days_to_second": null,
           "greyed": false
         },
         {
@@ -1858,7 +1867,7 @@
           "rate_90d": null,
           "rate_180d": null,
           "second_orders": 31,
-          "median_days_to_second": 21.0,
+          "median_days_to_second": null,
           "greyed": false
         },
         {
@@ -1899,7 +1908,7 @@
           "rate_90d": null,
           "rate_180d": null,
           "second_orders": 36,
-          "median_days_to_second": 7.5,
+          "median_days_to_second": null,
           "greyed": false
         },
         {
@@ -1940,12 +1949,12 @@
           "rate_90d": null,
           "rate_180d": null,
           "second_orders": 17,
-          "median_days_to_second": 2.0,
+          "median_days_to_second": null,
           "greyed": false
         }
       ],
       "second_orders": 1219,
-      "median_days_to_second": 32.0,
+      "median_days_to_second": 48.0,
       "second_same_month_share": 0.4053
     }
   }

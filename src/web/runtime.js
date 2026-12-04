@@ -1,7 +1,7 @@
 /* GitHub Pages runtime: a small stand-in for the Claude dashboard API (dash.*), so the same
    core.js / pages.js / extras.js run as a static site. Data: columnar JSON in data/. */
 (function () {
-  const SOURCES = { orders: 'data/orders.json', items: 'data/items.json', brazil_states: 'data/brazil_states.json' };
+  const SOURCES = { orders: 'data/orders.json', items: 'data/items.json', brazil_states: 'data/brazil_states.json', eda_summary: 'data/eda_summary.json' };
   const COLUMNAR = { orders: true, items: true };
   const store = {}, calcs = {}, draws = {}, listeners = [];
   const REDUCE = matchMedia('(prefers-reduced-motion: reduce)').matches;

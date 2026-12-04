@@ -12,9 +12,17 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 P = ROOT / "data" / "processed"
-MAX_K = 12            # cohort matrix: months 0..12 after the first delivered order
-MIN_COHORT = 300      # cohorts smaller than this are greyed out in the dashboard
-WINDOWS = (90, 180)   # cumulative repeat-rate windows, in days
+# Cohort settings: the single source of truth. Written to reports/eda_summary.json ("cohort_config"),
+# which build_docs.py ships as docs/data/eda_summary.json; the dashboard reads it from there.
+COHORT_CONFIG = {
+    "max_k": 12,                       # matrix: months 0..12 after the first delivered order
+    "min_cohort": 300,                 # smaller cohorts are greyed out
+    "grey_before": "2017-01",          # cohorts before this month (2016 launch period) are greyed out
+    "windows": [90, 180],              # cumulative repeat-rate windows, in days
+    "median_min_observed_days": 180,   # median days to 2nd order only for cohorts observed this long
+    "color_cap": 0.02,                 # heatmap colour scale is fitted to 0..2%
+}
+MAX_K, MIN_COHORT, WINDOWS = COHORT_CONFIG["max_k"], COHORT_CONFIG["min_cohort"], COHORT_CONFIG["windows"]
 
 
 def month_num(m):
@@ -29,7 +37,8 @@ def cohort_matrix(d, state=None):
     Cell k: customers of the cohort with another delivered order in calendar month cohort+k
     (k = 0 means a second delivered order in the cohort month itself). A cell is right-censored
     (None) when cohort+k is after the month of the last delivered purchase. 90/180-day repeat
-    counts are None when the cohort's last day + window is after that date.
+    counts are None when the cohort's last day + window is after that date. The median days to the
+    second order is None unless the cohort's last day + median_min_observed_days is on or before that date.
     state: keep customers whose FIRST delivered order went to this customer state.
     """
     d = d.sort_values(["order_purchase_timestamp", "order_id"])
@@ -53,14 +62,17 @@ def cohort_matrix(d, state=None):
         s2 = second[second.cohort == cohort]
         last_day = (pd.Period(cohort, "M").end_time).normalize()
         win = {f"repeat_{w}d": (int((s2.gap <= w).sum()) if last_day + pd.Timedelta(days=w) <= end_day else None) for w in WINDOWS}
+        observed = last_day + pd.Timedelta(days=COHORT_CONFIG["median_min_observed_days"]) <= end_day
         rows.append({"cohort": cohort, "customers": size, "counts": counts,
                      "rates": [None if c is None else round(c / size, 6) for c in counts],
                      **win, **{f"rate_{w}d": (None if win[f"repeat_{w}d"] is None else round(win[f"repeat_{w}d"] / size, 6)) for w in WINDOWS},
                      "second_orders": int(len(s2)),
-                     "median_days_to_second": None if s2.empty else float(s2.gap.median()),
-                     "greyed": size < MIN_COHORT or cohort < "2017-01"})
+                     "median_days_to_second": None if s2.empty or not observed else float(s2.gap.median()),
+                     "greyed": size < MIN_COHORT or cohort < COHORT_CONFIG["grey_before"]})
     return {"end_date": end_day.strftime("%Y-%m-%d"), "end_month": end_day.strftime("%Y-%m"), "rows": rows,
-            "second_orders": int(len(second)), "median_days_to_second": float(second.gap.median()) if len(second) else None,
+            "second_orders": int(len(second)),
+            # pooled over cohorts observed for median_min_observed_days (shorter histories bias it low)
+            "median_days_to_second": float(second[second.cohort.isin([r["cohort"] for r in rows if r["median_days_to_second"] is not None])].gap.median()),
             "second_same_month_share": round(float((second.k == 0).mean()), 4) if len(second) else None}
 
 
@@ -184,6 +196,17 @@ def main():
     big = [x for x in co["rows"] if not x["greyed"]]
     pick = lambda k: [x["rates"][k] for x in big if x["rates"][k] is not None]
     cells = [v for x in big for v in x["rates"][1:] if v is not None]
+    # split checkouts: second orders placed on the same day / within an hour of the first
+    ds = d.sort_values(["order_purchase_timestamp", "order_id"])
+    ds = ds.assign(seq=ds.groupby("customer_unique_id").cumcount())
+    f1 = ds[ds.seq == 0].set_index("customer_unique_id")
+    s2 = ds[ds.seq == 1]
+    dt = s2.order_purchase_timestamp - s2.customer_unique_id.map(f1.order_purchase_timestamp)
+    same_day = s2.order_purchase_timestamp.dt.normalize() == s2.customer_unique_id.map(f1.order_purchase_timestamp).dt.normalize()
+    m0 = (s2.purchase_month == s2.customer_unique_id.map(f1.purchase_month)).values
+    days = ds.assign(day=ds.order_purchase_timestamp.dt.normalize()).groupby("customer_unique_id").day.nunique()
+    out["customers"]["repeat_rate_distinct_days"] = round(float((days > 1).mean()), 4)
+    out["cohort_config"] = COHORT_CONFIG
     out["cohorts"] = {
         "end_date": co["end_date"], "cohorts": len(co["rows"]), "greyed": [x["cohort"] for x in co["rows"] if x["greyed"]],
         "month1_median": round(float(np.median(pick(1))), 4), "month1_mean": round(float(np.mean(pick(1))), 4),
@@ -192,15 +215,21 @@ def main():
         "rate_180d_median": round(float(np.median([x["rate_180d"] for x in big if x["rate_180d"] is not None])), 4),
         "second_orders": co["second_orders"], "median_days_to_second": co["median_days_to_second"],
         "second_same_month_share": co["second_same_month_share"],
+        "second_same_day_share": round(float(same_day.mean()), 4),
+        "second_within_1h_share": round(float((dt <= pd.Timedelta(hours=1)).mean()), 4),
+        "m0_second_same_day_share": round(float(same_day[m0].mean()), 4),
+        "m0_second_within_1h_share": round(float((dt[m0] <= pd.Timedelta(hours=1)).mean()), 4),
     }
     vp = ROOT / "reports" / "validation.json"
     v = json.loads(vp.read_text())
-    v["cohorts"] = {"definition": cohort_matrix.__doc__.strip(), "max_k": MAX_K, "min_cohort": MIN_COHORT,
+    v["cohorts"] = {"definition": cohort_matrix.__doc__.strip(), "config": COHORT_CONFIG,
                     "all_states": co, "state_SP": cohort_matrix(d, "SP")}
     vp.write_text(json.dumps(v, indent=2, default=str))
 
     out["note"] = "Delivered orders only, unless a field says otherwise. Months with <10% of the median monthly orders are 'partial'."
     (ROOT / "reports" / "eda_summary.json").write_text(json.dumps(out, indent=1, default=str))
+    # the dashboard reads cohort_config (and nothing else yet) from a minified copy next to its data
+    (ROOT / "dashboard" / "data" / "eda_summary.json").write_text(json.dumps(out, separators=(",", ":"), default=str))
     print(json.dumps(out, default=str))
 
 

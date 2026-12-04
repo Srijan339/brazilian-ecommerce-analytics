@@ -173,7 +173,8 @@ def main():
     for name in ("orders", "items"):
         j = columnar(DASH / "data" / f"{name}.csv")
         (OUT / "data" / f"{name}.json").write_text(json.dumps(j, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
-    shutil.copy(DASH / "data" / "brazil_states.json", OUT / "data" / "brazil_states.json")
+    for name in ("brazil_states.json", "eda_summary.json"):
+        shutil.copy(DASH / "data" / name, OUT / "data" / name)
 
     (OUT / "index.html").write_text(SHELL_TOP + page_markup() + SHELL_BOTTOM, encoding="utf-8")
 

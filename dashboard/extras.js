@@ -131,16 +131,18 @@
   });
 
   // ---------- customer cohort retention ----------
-  dash.calc('cohorts', { inputs: IN, title: 'Customer cohort retention',
+  const cohortCfg = (j) => j && j.cohort_config;
+  dash.calc('cohorts', { inputs: ['orders', 'items', 'eda_summary'], title: 'Customer cohort retention',
     description: 'Customers by month of first delivered order; share with another delivered order 0–12 months later, 90/180-day repeat rates and median days to the second order. Follows the customer-state filter only.',
-    fn: (orders, items) => OL.cohorts(orders, items, dash.params().state) });
+    fn: (orders, items, eda) => OL.cohorts(orders, items, dash.params().state, cohortCfg(eda)) });
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const dayLabel = (s) => +s.slice(8, 10) + ' ' + MON[+s.slice(5, 7) - 1] + ' ' + s.slice(0, 4);
   dash.draw('c-cohort', (el) => {
     const rows = OL.get(el, 'cohorts'); if (!rows) return;
+    const cfg = cohortCfg(dash.data('eda_summary').data);
     if (!rows.length) return OL.empty(el, 'No delivered orders for this state.');
     el.replaceChildren();
-    const K = OL.COHORT.maxK, CAP = 0.02, t = OL.tip(el), muted = 'var(--cds-chart-muted)', col = dash.colors[0];
+    const K = cfg.max_k, CAP = cfg.color_cap, t = OL.tip(el), muted = 'var(--cds-chart-muted)', col = dash.colors[0];
     const W = Math.max(640, el.clientWidth), lab = 62, size = 64, gap = 10, SW = [52, 52, 84], side = 188, top = 22, rh = 22;
     const cw = (W - lab - size - gap * 2 - side) / (K + 1), H = top + rows.length * rh + 4;
     const cx = (k) => lab + size + (k > 0 ? gap : 0) + k * cw;               // M0 stands apart from M1..M12
@@ -165,11 +167,11 @@
     cells.on('pointermove', (ev, d) => t.show(ev, `${OL.mlong(d.r.cohort)} cohort · month ${d.k}`, [
       [d.k === 0 ? 'Second order in the same month' : 'Ordered again in month ' + d.k, F.pct(d.v)],
       ['Customers', F.int(Math.round(d.v * d.r.customers)) + ' of ' + F.int(d.r.customers)],
-      ...(d.r.greyed ? [['Note', d.r.customers < OL.COHORT.minSize ? 'small cohort' : '2016 launch month']] : [])]))
+      ...(d.r.greyed ? [['Note', d.r.customers < cfg.min_cohort ? 'small cohort' : 'launch period']] : [])]))
       .on('pointerleave', () => t.hide());
     const side3 = (r) => [r.repeat_90d == null ? '' : F.pct(r.repeat_90d), r.repeat_180d == null ? '' : F.pct(r.repeat_180d),
-      r.median_days_to_second == null ? '–' : F.d1(r.median_days_to_second).replace(/\.0$/, '') + (r.recent ? '*' : '')];
-    g.selectAll('.ol-co-s').data((r) => side3(r).map((s, j) => ({ s, j, r }))).join('text').attr('class', (d) => 'ol-co-v ol-co-s' + (d.j === 2 && d.r.recent ? ' is-recent' : ''))
+      r.median_days_to_second == null ? '—' : F.d1(r.median_days_to_second).replace(/\.0$/, '')];
+    g.selectAll('.ol-co-s').data((r) => side3(r).map((s, j) => ({ s, j, r }))).join('text').attr('class', 'ol-co-v ol-co-s')
       .attr('x', (d) => sx(d.j) - 4).attr('y', rh / 2).attr('dy', '0.32em').attr('text-anchor', 'end').text((d) => d.s);
     const end = rows[0].observed_until;
     const lg = document.createElement('div'); lg.className = 'ol-legend ol-co-legend';
@@ -177,7 +179,7 @@
     const bar = document.createElement('i'); bar.style.background = `linear-gradient(90deg, color-mix(in srgb, ${col} 8%, transparent), ${col})`;
     const b = document.createElement('span'); b.textContent = F.pct0(CAP) + '+';
     const n = document.createElement('span'); n.className = 'ol-co-key';
-    n.textContent = `Blank: not observable yet (last delivered purchase ${dayLabel(end)}). * Recent cohort: longer gaps cannot be seen yet, so the median is biased low.`;
+    n.textContent = `Colour scale 0 to ${F.pct0(CAP)}. Grey rows: under ${F.int(cfg.min_cohort)} customers or before ${OL.mlong(cfg.grey_before)}. Blank: not observable yet (last delivered purchase ${dayLabel(end)}). Days to 2nd shows — for cohorts observed for under ${cfg.median_min_observed_days} days, whose short history would bias the median low.`;
     lg.append(a, bar, b, n); el.append(lg);
   });
 

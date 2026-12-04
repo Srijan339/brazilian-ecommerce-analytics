@@ -251,12 +251,12 @@
   // Cell k: share of the cohort with another delivered order in calendar month cohort+k (k = 0: a
   // second order in the cohort month). Cells after the month of the last delivered purchase are
   // right-censored (null), as are 90/180-day rates whose window runs past that day.
-  // Mirrors cohort_matrix() in src/analysis.py; src/validate.py checks both.
-  OL.COHORT = Object.freeze({ maxK: 12, minSize: 300, firstFull: '2017-01', windows: [90, 180] });
-  OL.cohorts = function (orders, items, state) {
-    const c = OL.prep(orders, items), O = c.O, K = OL.COHORT.maxK;
+  // Mirrors cohort_matrix() in src/analysis.py; src/validate.py checks both. `cfg` is cohort_config from
+  // data/eda_summary.json (written by analysis.py, the only place the settings are defined).
+  OL.cohorts = function (orders, items, state, cfg) {
+    const c = OL.prep(orders, items), O = c.O, K = cfg.max_k, key = (state || '') + '|' + JSON.stringify(cfg);
     c.co = c.co || new Map();
-    if (c.co.has(state || '')) return c.co.get(state || '');
+    if (c.co.has(key)) return c.co.get(key);
     const mnum = (m) => +m.slice(0, 4) * 12 + +m.slice(5, 7) - 1, MN = c.months.map(mnum);
     const day0 = Date.UTC(+c.months[0].slice(0, 4), +c.months[0].slice(5, 7) - 1, 1);
     let maxCu = 0, endDy = -1, endMn = 0;
@@ -287,15 +287,15 @@
       const lastDy = (Date.UTC(+cohort.slice(0, 4), +cohort.slice(5, 7), 0) - day0) / 864e5; // last day of the cohort month
       const row = { cohort, customers: size };
       r.counts.forEach((n, k) => { row['m' + k] = cm + k <= endMn ? n / size : null; });
-      for (const w of OL.COHORT.windows) row['repeat_' + w + 'd'] = lastDy + w <= endDy ? r.gaps.filter((g) => g <= w).length / size : null;
+      for (const w of cfg.windows) row['repeat_' + w + 'd'] = lastDy + w <= endDy ? r.gaps.filter((g) => g <= w).length / size : null;
       row.second_orders = r.gaps.length;
-      row.median_days_to_second = r.gaps.length ? d3.median(r.gaps) : null;
-      row.recent = row['repeat_' + OL.COHORT.windows[1] + 'd'] == null; // longer gaps not yet observable
-      row.greyed = size < OL.COHORT.minSize || cohort < OL.COHORT.firstFull;
+      // too short a history only shows short gaps, so no median for it
+      row.median_days_to_second = r.gaps.length && lastDy + cfg.median_min_observed_days <= endDy ? d3.median(r.gaps) : null;
+      row.greyed = size < cfg.min_cohort || cohort < cfg.grey_before;
       row.observed_until = endDay;
       return row;
     });
-    c.co.set(state || '', out);
+    c.co.set(key, out);
     return out;
   };
 
