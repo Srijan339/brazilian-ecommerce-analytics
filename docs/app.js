@@ -4,12 +4,13 @@
 (function () {
   const SOURCES = { orders: 'data/orders.json', items: 'data/items.json', brazil_states: 'data/brazil_states.json' };
   const COLUMNAR = { orders: true, items: true };
-  const DEFAULTS = { from: '2016-09', to: '2018-10', cat: '', state: '', scope: 'delivered' };
   const store = {}, calcs = {}, draws = {}, listeners = [];
   const REDUCE = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let saved = {}; try { saved = JSON.parse(sessionStorage.getItem('ol-params') || '{}'); } catch (e) { /* storage blocked */ }
-  let params = Object.assign({}, DEFAULTS, saved);
-  const pkey = () => JSON.stringify(params);
+  // Defaults come from core.js (OL.DEFAULTS), which loads after this file, so params start lazily.
+  let params = null;
+  const cur = () => params || (params = Object.assign({}, window.OL.DEFAULTS, saved));
+  const pkey = () => JSON.stringify(cur());
   // #tab links select a tab; they must not act as a scroll target (the sections share the tab ids),
   // so re-set the hash with replaceState, which never scrolls, and start at the top.
   if (location.hash) {
@@ -20,7 +21,7 @@
   // ?theme=light|dark picks the theme (stored the same way as the header toggle).
   const qTheme = new URLSearchParams(location.search).get('theme');
   if (qTheme === 'light' || qTheme === 'dark') { try { localStorage.setItem('ol-theme', qTheme); } catch (e) { /* storage blocked */ } }
-  const persist = () => { try { sessionStorage.setItem('ol-params', JSON.stringify(params)); } catch (e) { /* storage blocked */ } };
+  const persist = () => { try { sessionStorage.setItem('ol-params', JSON.stringify(cur())); } catch (e) { /* storage blocked */ } };
 
   // Columnar {n, cols: {name: {v: [...], dict?: [...]}}} -> row objects shaped like d3.csv output
   // (blank cells become '', exactly as in the CSV extracts the engine was written for).
@@ -104,9 +105,9 @@
       schedule();
     },
     onData: (fn) => { listeners.push(fn); schedule(); },
-    params: () => Object.assign({}, params),
-    setParams: (o) => { Object.assign(params, o); persist(); schedule(); },
-    resetParams: () => { params = Object.assign({}, DEFAULTS); try { sessionStorage.removeItem('ol-params'); } catch (e) { /* */ } schedule(); },
+    params: () => Object.assign({}, cur()),
+    setParams: (o) => { Object.assign(cur(), o); persist(); schedule(); },
+    resetParams: () => { params = Object.assign({}, window.OL.DEFAULTS); try { sessionStorage.removeItem('ol-params'); } catch (e) { /* */ } schedule(); },
     setLink: (id) => { history.replaceState(null, '', '#' + id); },
     refresh: () => {},
     colors: ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)'],
@@ -139,6 +140,8 @@
 /* Olist dashboard — data preparation, aggregations and chart helpers (window.OL). */
 (function () {
   const OL = (window.OL = {});
+  // Default filters: the one place the full month range is set (runtimes and extras.js read it).
+  OL.DEFAULTS = Object.freeze({ from: '2016-09', to: '2018-10', cat: '', state: '', scope: 'delivered' });
   const num = (v) => (v === '' || v == null ? NaN : +v);
 
   // ---------- parse the two extracts once into typed arrays ----------
@@ -149,7 +152,7 @@
     const n = orders.length, f64 = () => new Float64Array(n);
     const O = { m: new Array(n), st: new Array(n), s: new Array(n), mi: new Int16Array(n), cu: new Int32Array(n),
       pv: f64(), fv: f64(), cc: f64(), bo: f64(), vo: f64(), dc: f64(), ins: new Int16Array(n),
-      dd: new Float32Array(n), dl: new Float32Array(n), lt: new Int8Array(n), rv: new Int8Array(n) };
+      dd: new Float32Array(n), dl: new Float32Array(n), lt: new Int8Array(n), rv: new Int8Array(n), dy: new Int16Array(n) };
     const months = Array.from(new Set(orders.map((r) => r.m))).sort();
     const mIdx = new Map(months.map((m, i) => [m, i]));
     orders.forEach((r, i) => {
@@ -157,7 +160,7 @@
       O.pv[i] = num(r.pv) || 0; O.fv[i] = num(r.fv) || 0;
       O.cc[i] = num(r.cc) || 0; O.bo[i] = num(r.bo) || 0; O.vo[i] = num(r.vo) || 0; O.dc[i] = num(r.dc) || 0;
       O.ins[i] = num(r.ins) || 0; O.dd[i] = num(r.dd); O.dl[i] = num(r.dl);
-      O.lt[i] = r.lt === '' || r.lt == null ? -1 : +r.lt; O.rv[i] = num(r.rv) || 0;
+      O.lt[i] = r.lt === '' || r.lt == null ? -1 : +r.lt; O.rv[i] = num(r.rv) || 0; O.dy[i] = +r.dy || 0;
     });
     const ni = items.length;
     const I = { o: new Int32Array(ni), cat: new Array(ni), p: new Float64Array(ni), f: new Float64Array(ni),
@@ -379,6 +382,60 @@
       r.revenue += I.p[j] + I.f[j]; r.se.add(I.se[j]);
     }
     return Array.from(m.values()).map((r) => ({ state: r.state, sellers: r.se.size, revenue: r.revenue })).sort((a, b) => b.revenue - a.revenue);
+  };
+
+  // Customer cohorts by month of first DELIVERED order (customer_unique_id). Filter-independent except
+  // `state`, which keeps customers whose first delivered order went to that customer state: a cohort
+  // needs each customer's whole history, so the month, category and status filters are not applied.
+  // Cell k: share of the cohort with another delivered order in calendar month cohort+k (k = 0: a
+  // second order in the cohort month). Cells after the month of the last delivered purchase are
+  // right-censored (null), as are 90/180-day rates whose window runs past that day.
+  // Mirrors cohort_matrix() in src/analysis.py; src/validate.py checks both.
+  OL.COHORT = Object.freeze({ maxK: 12, minSize: 300, firstFull: '2017-01', windows: [90, 180] });
+  OL.cohorts = function (orders, items, state) {
+    const c = OL.prep(orders, items), O = c.O, K = OL.COHORT.maxK;
+    c.co = c.co || new Map();
+    if (c.co.has(state || '')) return c.co.get(state || '');
+    const mnum = (m) => +m.slice(0, 4) * 12 + +m.slice(5, 7) - 1, MN = c.months.map(mnum);
+    const day0 = Date.UTC(+c.months[0].slice(0, 4), +c.months[0].slice(5, 7) - 1, 1);
+    let maxCu = 0, endDy = -1, endMn = 0;
+    for (let i = 0; i < c.n; i++) {
+      if (O.cu[i] > maxCu) maxCu = O.cu[i];
+      if (O.s[i] === 'delivered' && O.dy[i] >= endDy) { endDy = O.dy[i]; endMn = MN[O.mi[i]]; }
+    }
+    const first = new Int32Array(maxCu + 1).fill(-1), lastK = new Int16Array(maxCu + 1), nth = new Int8Array(maxCu + 1);
+    const tab = new Map();
+    for (let i = 0; i < c.n; i++) {
+      if (O.s[i] !== 'delivered') continue;
+      const cu = O.cu[i], f = first[cu];
+      if (f < 0) {
+        first[cu] = i; lastK[cu] = -1; nth[cu] = 1;
+        if (state && O.st[i] !== state) continue;
+        const m = O.m[i]; let r = tab.get(m);
+        if (!r) tab.set(m, (r = { customers: 0, counts: new Array(K + 1).fill(0), gaps: [] }));
+        r.customers++; continue;
+      }
+      if (state && O.st[f] !== state) continue;
+      const r = tab.get(O.m[f]), k = MN[O.mi[i]] - MN[O.mi[f]];
+      if (nth[cu] === 1) { r.gaps.push(O.dy[i] - O.dy[f]); nth[cu] = 2; }
+      if (k <= K && k !== lastK[cu]) { r.counts[k]++; lastK[cu] = k; }
+    }
+    const endDay = new Date(day0 + endDy * 864e5).toISOString().slice(0, 10);
+    const out = Array.from(tab.keys()).sort().map((cohort) => {
+      const r = tab.get(cohort), cm = mnum(cohort), size = r.customers;
+      const lastDy = (Date.UTC(+cohort.slice(0, 4), +cohort.slice(5, 7), 0) - day0) / 864e5; // last day of the cohort month
+      const row = { cohort, customers: size };
+      r.counts.forEach((n, k) => { row['m' + k] = cm + k <= endMn ? n / size : null; });
+      for (const w of OL.COHORT.windows) row['repeat_' + w + 'd'] = lastDy + w <= endDy ? r.gaps.filter((g) => g <= w).length / size : null;
+      row.second_orders = r.gaps.length;
+      row.median_days_to_second = r.gaps.length ? d3.median(r.gaps) : null;
+      row.recent = row['repeat_' + OL.COHORT.windows[1] + 'd'] == null; // longer gaps not yet observable
+      row.greyed = size < OL.COHORT.minSize || cohort < OL.COHORT.firstFull;
+      row.observed_until = endDay;
+      return row;
+    });
+    c.co.set(state || '', out);
+    return out;
   };
 
   OL.dims = function (orders, items) {
@@ -781,10 +838,11 @@ dash.draw('t-cats', (tb) => {
   const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
   // ---------- aggregations ----------
-  function wdhr(c) { // weekday / hour columns, parsed once
+  function wdhr(c) { // weekday (0 = Monday, from the purchase-day column dy) and hour, built once
     if (c.wd) return;
+    const d0 = (new Date(c.months[0] + '-01T00:00:00Z').getUTCDay() + 6) % 7; // weekday of day 0
     c.wd = new Int8Array(c.n); c.hr = new Int8Array(c.n);
-    c.ro.forEach((r, i) => { c.wd[i] = r.wd === '' || r.wd == null ? -1 : +r.wd; c.hr[i] = +r.hr || 0; });
+    c.ro.forEach((r, i) => { c.wd[i] = r.dy === '' || r.dy == null ? -1 : (d0 + +r.dy) % 7; c.hr[i] = +r.hr || 0; });
   }
   OL.dowHour = function (S) {
     wdhr(S.c);
@@ -903,6 +961,57 @@ dash.draw('t-cats', (tb) => {
       .on('pointerleave', () => t.hide());
   });
 
+  // ---------- customer cohort retention ----------
+  dash.calc('cohorts', { inputs: IN, title: 'Customer cohort retention',
+    description: 'Customers by month of first delivered order; share with another delivered order 0–12 months later, 90/180-day repeat rates and median days to the second order. Follows the customer-state filter only.',
+    fn: (orders, items) => OL.cohorts(orders, items, dash.params().state) });
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const dayLabel = (s) => +s.slice(8, 10) + ' ' + MON[+s.slice(5, 7) - 1] + ' ' + s.slice(0, 4);
+  dash.draw('c-cohort', (el) => {
+    const rows = OL.get(el, 'cohorts'); if (!rows) return;
+    if (!rows.length) return OL.empty(el, 'No delivered orders for this state.');
+    el.replaceChildren();
+    const K = OL.COHORT.maxK, CAP = 0.02, t = OL.tip(el), muted = 'var(--cds-chart-muted)', col = dash.colors[0];
+    const W = Math.max(640, el.clientWidth), lab = 62, size = 64, gap = 10, SW = [52, 52, 84], side = 188, top = 22, rh = 22;
+    const cw = (W - lab - size - gap * 2 - side) / (K + 1), H = top + rows.length * rh + 4;
+    const cx = (k) => lab + size + (k > 0 ? gap : 0) + k * cw;               // M0 stands apart from M1..M12
+    const sx = (j) => lab + size + gap * 2 + (K + 1) * cw + d3.sum(SW.slice(0, j + 1)); // right edge: 90 d, 180 d, days to 2nd
+    const op = (v) => 0.08 + 0.92 * Math.min(v / CAP, 1);
+    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img')
+      .attr('aria-label', `Cohort retention heatmap: ${rows.length} monthly cohorts, share of customers ordering again 0 to ${K} months after their first delivered order`);
+    const head = svg.append('g').attr('class', 'ol-ax');
+    head.append('text').attr('x', lab - 8).attr('y', 12).attr('text-anchor', 'end').text('Cohort');
+    head.append('text').attr('x', lab + size - 8).attr('y', 12).attr('text-anchor', 'end').text('Customers');
+    head.selectAll('.k').data(d3.range(K + 1)).join('text').attr('x', (k) => cx(k) + cw / 2).attr('y', 12).attr('text-anchor', 'middle').text((k) => 'M' + k);
+    head.selectAll('.s').data(['90 d', '180 d', 'Days to 2nd']).join('text').attr('x', (d, j) => sx(j) - 4).attr('y', 12).attr('text-anchor', 'end').text((d) => d);
+    const g = svg.append('g').selectAll('g').data(rows).join('g').attr('transform', (r, i) => `translate(0,${top + i * rh})`)
+      .attr('class', (r) => 'ol-co-row' + (r.greyed ? ' is-grey' : ''));
+    g.append('text').attr('class', 'ol-ax').attr('x', lab - 8).attr('y', rh / 2).attr('dy', '0.32em').attr('text-anchor', 'end').text((r) => OL.mlabel(r.cohort));
+    g.append('text').attr('class', 'ol-co-v').attr('x', lab + size - 8).attr('y', rh / 2).attr('dy', '0.32em').attr('text-anchor', 'end').text((r) => F.int(r.customers));
+    const cells = g.selectAll('g').data((r) => d3.range(K + 1).filter((k) => r['m' + k] != null).map((k) => ({ r, k, v: r['m' + k] }))).join('g');
+    cells.append('rect').attr('x', (d) => cx(d.k) + 1).attr('y', 1).attr('width', Math.max(1, cw - 2)).attr('height', rh - 2).attr('rx', 3)
+      .style('fill', (d) => (d.r.greyed ? muted : col)).style('fill-opacity', (d) => op(d.v));
+    if (cw >= 36) cells.append('text').attr('class', 'ol-co-v').classed('on-dark', (d) => !d.r.greyed && op(d.v) > 0.55)
+      .attr('x', (d) => cx(d.k) + cw / 2).attr('y', rh / 2).attr('dy', '0.32em').attr('text-anchor', 'middle').text((d) => F.pct(d.v));
+    cells.on('pointermove', (ev, d) => t.show(ev, `${OL.mlong(d.r.cohort)} cohort · month ${d.k}`, [
+      [d.k === 0 ? 'Second order in the same month' : 'Ordered again in month ' + d.k, F.pct(d.v)],
+      ['Customers', F.int(Math.round(d.v * d.r.customers)) + ' of ' + F.int(d.r.customers)],
+      ...(d.r.greyed ? [['Note', d.r.customers < OL.COHORT.minSize ? 'small cohort' : '2016 launch month']] : [])]))
+      .on('pointerleave', () => t.hide());
+    const side3 = (r) => [r.repeat_90d == null ? '' : F.pct(r.repeat_90d), r.repeat_180d == null ? '' : F.pct(r.repeat_180d),
+      r.median_days_to_second == null ? '–' : F.d1(r.median_days_to_second).replace(/\.0$/, '') + (r.recent ? '*' : '')];
+    g.selectAll('.ol-co-s').data((r) => side3(r).map((s, j) => ({ s, j, r }))).join('text').attr('class', (d) => 'ol-co-v ol-co-s' + (d.j === 2 && d.r.recent ? ' is-recent' : ''))
+      .attr('x', (d) => sx(d.j) - 4).attr('y', rh / 2).attr('dy', '0.32em').attr('text-anchor', 'end').text((d) => d.s);
+    const end = rows[0].observed_until;
+    const lg = document.createElement('div'); lg.className = 'ol-legend ol-co-legend';
+    const a = document.createElement('span'); a.textContent = '0%';
+    const bar = document.createElement('i'); bar.style.background = `linear-gradient(90deg, color-mix(in srgb, ${col} 8%, transparent), ${col})`;
+    const b = document.createElement('span'); b.textContent = F.pct0(CAP) + '+';
+    const n = document.createElement('span'); n.className = 'ol-co-key';
+    n.textContent = `Blank: not observable yet (last delivered purchase ${dayLabel(end)}). * Recent cohort: longer gaps cannot be seen yet, so the median is biased low.`;
+    lg.append(a, bar, b, n); el.append(lg);
+  });
+
   // ---------- CSV export ----------
   OL.saveFile = window.OL_SAVE || (async (filename, data) => {
     const dl = window.claude && (await claude.use('downloads'));
@@ -945,14 +1054,14 @@ dash.draw('t-cats', (tb) => {
   function setTheme(m) {
     roots().forEach((r) => { r.classList.toggle('ol-dark', m === 'dark'); r.classList.toggle('ol-light', m === 'light'); });
     try { localStorage.setItem('ol-theme', m); } catch (e) { /* storage blocked */ }
-    syncTheme(); dash.draw('c-choro'); dash.draw('c-heat');
+    syncTheme(); dash.draw('c-choro'); dash.draw('c-heat'); dash.draw('c-cohort');
   }
   document.querySelectorAll('.ol-theme').forEach((b) => b.addEventListener('click', () => setTheme(mode() === 'dark' ? 'light' : 'dark')));
   let saved = null; try { saved = localStorage.getItem('ol-theme'); } catch (e) { /* storage blocked */ }
   if (saved === 'dark' || saved === 'light') setTheme(saved); else syncTheme();
 
   // ---------- active filter pills glow; animated tab underline (class/style only) ----------
-  const DEF = { from: '2016-09', to: '2018-10', cat: '', state: '', scope: 'delivered' };
+  const DEF = OL.DEFAULTS;
   const FILTER_PARAM = { 'f-from': 'from', 'f-to': 'to', 'f-cat': 'cat', 'f-state': 'state' };
   function glow() {
     const p = P();

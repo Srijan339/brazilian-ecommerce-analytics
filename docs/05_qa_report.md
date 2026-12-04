@@ -103,3 +103,31 @@ Tested 2026-12-04 by serving `docs/` with `python -m http.server`. Browser runs 
 ## 5.9 Final status (round 2)
 
 **Pass.** Every number checked on the Pages build matches the original dashboard and the pandas reference, including the filtered slice. Cross-filtering, CSV export, both themes and the mobile layout work, and the six round-2 defects were fixed and re-verified. Open items: an OS-level reduced-motion test and a full keyboard-only pass.
+
+## 5.10 Round 3, phase 2: customer cohorts
+
+Tested 2026-12-04. Browsers actually run: the Claude desktop browser pane (Chromium-based) at 1280 × 1000 and 375 × 812 (mobile emulation), serving `docs/` with `python -m http.server`. No other browser was run in this phase.
+
+| ID | Test | Expected | Actual | Status | Evidence | Open issue |
+|---|---|---|---|---|---|---|
+| P2-1 | `python src/validate.py` vs raw CSVs: §5.1 KPIs, payment by method, top-8 categories, status counts, slice, cohort matrix (all states + SP) | All equal to `reports/validation.json` | 312/312 checks | ✅ Pass | validate.py output | — |
+| P2-2 | Same checks on the shipped `docs/data/*.json` | Equal | 284/284 checks (KPIs, slice, cohorts) | ✅ Pass | validate.py output | — |
+| P2-3 | Dashboard engine in the browser (`--engine` dump: KPIs, slice, both cohort matrices) | Equal | 304/304 checks | ✅ Pass | validate.py `--engine` | Dump was taken by hand from the browser console; there is no script for it |
+| P2-4 | validate.py catches a wrong number | Exit 1 | One cohort count and the order total changed in a copy of validation.json → 4 mismatches, exit 1; file restored | ✅ Pass | console | — |
+| P2-5 | Extract change `wd` → `dy`: every other column unchanged; weekday derivable | Identical | 99,441 rows; all other columns identical; derived weekday = old `wd` for every row | ✅ Pass | pandas comparison | — |
+| P2-6 | Weekday × hour heatmap after deriving weekday from `dy` | Monday busiest, Saturday quietest | Mon 15,701 … Sat 10,555 orders | ✅ Pass | browser | — |
+| P2-7 | Cohort heatmap draws: 23 cohorts; blank censored cells; 3 grey rows; colour capped at 2% | As specified | 221 filled cells, staircase of blanks after Aug 2018, Sep/Oct/Dec 2016 grey | ✅ Pass | screenshots (dark 1280, light 1280) | — |
+| P2-8 | Heatmap follows the state filter only | State changes rows; month/category do not | SP → 22 cohorts; adding bed_bath_table + 2017 leaves the matrix identical | ✅ Pass | browser | — |
+| P2-9 | Cohort CSV export under a filter | Matches screen | SP export: 22 rows; Feb 2017 M0 = 0.0135 (8 of 592) as in the tooltip | ✅ Pass | `OL.toCSV` output | Download dialog not clicked |
+| P2-10 | Tooltip on a cell | Cohort, month, rate, count | "Jan 2017 cohort · month 0 … 3.2% … 23 of 717" | ✅ Pass | browser | — |
+| P2-11 | Mobile 375 px | No page overflow; heatmap scrolls inside its card | Page overflow 0 px; chart 640 px wide in a 314 px box | ✅ Pass | browser | 390 px not run in this phase |
+| P2-12 | All six tabs still draw, no console errors | 30 charts, 0 errors | 3 + 6 + 6 + 4 + 6 + 5 charts drawn, 0 empty, 0 console errors | ✅ Pass | browser | — |
+| P2-13 | Keyboard access to heatmap cells | — | Cells are pointer-only (as for the other charts) | ⚪ Not tested | — | Phase 4 adds text descriptions and keyboard work |
+| P2-14 | Claude artifact | — | Frozen by decision; not updated | ⚪ Not tested | — | Sync decided at the end |
+
+**Payload change (phase 2):** `orders.json` swaps the weekday column `wd` for the purchase-day column `dy`. Raw size 6,665,853 → 6,864,405 bytes (+3.0%); gzip −9: 1,338,077 → 1,339,630 bytes (+0.1%). `items.json` is unchanged.
+
+**Validated numbers unchanged:** all §5.1 values and the filtered slice are the same as before this phase.
+
+**Defaults:** the default filter range is now one constant, `OL.DEFAULTS` in `dashboard/core.js`, read by `src/web/runtime.js`, `dashboard/dash-shim.js` and `dashboard/extras.js`.
+

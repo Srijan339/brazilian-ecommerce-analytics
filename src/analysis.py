@@ -1,6 +1,8 @@
 """
-EDA + KPI reference numbers from the cleaned model (data/processed). Writes reports/eda_summary.json.
-Every figure quoted in docs/insights.md comes from this file.  Usage: python src/analysis.py
+EDA + KPI reference numbers from the cleaned model (data/processed). Writes reports/eda_summary.json
+and adds the customer-cohort reference matrix to reports/validation.json (run after pipeline.py).
+Every figure quoted in README.md and docs/04_insights.md comes from eda_summary.json or validation.json.
+Usage: python src/analysis.py
 """
 import json
 from pathlib import Path
@@ -10,6 +12,56 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 P = ROOT / "data" / "processed"
+MAX_K = 12            # cohort matrix: months 0..12 after the first delivered order
+MIN_COHORT = 300      # cohorts smaller than this are greyed out in the dashboard
+WINDOWS = (90, 180)   # cumulative repeat-rate windows, in days
+
+
+def month_num(m):
+    y, mo = str(m).split("-")
+    return int(y) * 12 + int(mo) - 1
+
+
+def cohort_matrix(d, state=None):
+    """Customer cohorts by month of first DELIVERED order (customer_unique_id).
+
+    d: delivered orders with customer_unique_id, customer_state, purchase_month, order_purchase_timestamp.
+    Cell k: customers of the cohort with another delivered order in calendar month cohort+k
+    (k = 0 means a second delivered order in the cohort month itself). A cell is right-censored
+    (None) when cohort+k is after the month of the last delivered purchase. 90/180-day repeat
+    counts are None when the cohort's last day + window is after that date.
+    state: keep customers whose FIRST delivered order went to this customer state.
+    """
+    d = d.sort_values(["order_purchase_timestamp", "order_id"])
+    d = d.assign(day=d.order_purchase_timestamp.dt.normalize(), mn=d.purchase_month.map(month_num))
+    end_day = d.day.max()
+    end_mn = month_num(end_day.strftime("%Y-%m"))
+    d = d.assign(seq=d.groupby("customer_unique_id").cumcount())
+    first = d[d.seq == 0].set_index("customer_unique_id")
+    if state:
+        first = first[first.customer_state == state]
+    rest = d[(d.seq > 0) & d.customer_unique_id.isin(first.index)]
+    rest = rest.assign(cohort=rest.customer_unique_id.map(first.purchase_month),
+                       k=rest.mn - rest.customer_unique_id.map(first.mn))
+    cells = rest[rest.k <= MAX_K].drop_duplicates(["customer_unique_id", "k"]).groupby(["cohort", "k"]).size()
+    second = rest[rest.seq == 1].assign(gap=lambda x: (x.day - x.customer_unique_id.map(first.day)).dt.days)
+    rows = []
+    for cohort, g in first.groupby("purchase_month"):
+        c_mn = month_num(cohort)
+        size = int(len(g))
+        counts = [int(cells.get((cohort, k), 0)) if c_mn + k <= end_mn else None for k in range(MAX_K + 1)]
+        s2 = second[second.cohort == cohort]
+        last_day = (pd.Period(cohort, "M").end_time).normalize()
+        win = {f"repeat_{w}d": (int((s2.gap <= w).sum()) if last_day + pd.Timedelta(days=w) <= end_day else None) for w in WINDOWS}
+        rows.append({"cohort": cohort, "customers": size, "counts": counts,
+                     "rates": [None if c is None else round(c / size, 6) for c in counts],
+                     **win, **{f"rate_{w}d": (None if win[f"repeat_{w}d"] is None else round(win[f"repeat_{w}d"] / size, 6)) for w in WINDOWS},
+                     "second_orders": int(len(s2)),
+                     "median_days_to_second": None if s2.empty else float(s2.gap.median()),
+                     "greyed": size < MIN_COHORT or cohort < "2017-01"})
+    return {"end_date": end_day.strftime("%Y-%m-%d"), "end_month": end_day.strftime("%Y-%m"), "rows": rows,
+            "second_orders": int(len(second)), "median_days_to_second": float(second.gap.median()) if len(second) else None,
+            "second_same_month_share": round(float((second.k == 0).mean()), 4) if len(second) else None}
 
 
 def main():
@@ -113,6 +165,40 @@ def main():
         "multi_item_avg": round(r[r["items"] > 1].review_score.mean(), 3), "single_item_avg": round(r[r["items"] == 1].review_score.mean(), 3),
         "lowest_categories": cg["mean"].nsmallest(3).round(3).to_dict(), "highest_categories": cg["mean"].nlargest(3).round(3).to_dict(),
     }
+    neg = r[r.review_score <= 2]
+    out["satisfaction"]["late_share_of_negative"] = round((neg.is_late == 1).sum() / len(neg), 4)
+
+    # H. Shopping times (purchase timestamp, local time as recorded)
+    hs = d.order_purchase_timestamp.dt.hour.value_counts(normalize=True).sort_index()
+    wk = d.order_purchase_timestamp.dt.day_name().value_counts()
+    out["sales"].update({
+        "hour_share": hs.round(4).to_dict(),
+        "hour_share_10_22_mean": round(hs.loc[10:22].mean(), 4),
+        "hour_share_02_07_total": round(hs.loc[2:7].sum(), 4),
+        "busiest_weekday": wk.idxmax(), "quietest_weekday": wk.idxmin(),
+        "weekend_share": round(wk[["Saturday", "Sunday"]].sum() / wk.sum(), 4),
+    })
+
+    # I. Customer cohorts (month of first delivered order)
+    co = cohort_matrix(d)
+    big = [x for x in co["rows"] if not x["greyed"]]
+    pick = lambda k: [x["rates"][k] for x in big if x["rates"][k] is not None]
+    cells = [v for x in big for v in x["rates"][1:] if v is not None]
+    out["cohorts"] = {
+        "end_date": co["end_date"], "cohorts": len(co["rows"]), "greyed": [x["cohort"] for x in co["rows"] if x["greyed"]],
+        "month1_median": round(float(np.median(pick(1))), 4), "month1_mean": round(float(np.mean(pick(1))), 4),
+        "month0_median": round(float(np.median(pick(0))), 4), "max_cell_k1_plus": round(max(cells), 4),
+        "rate_90d_median": round(float(np.median([x["rate_90d"] for x in big if x["rate_90d"] is not None])), 4),
+        "rate_180d_median": round(float(np.median([x["rate_180d"] for x in big if x["rate_180d"] is not None])), 4),
+        "second_orders": co["second_orders"], "median_days_to_second": co["median_days_to_second"],
+        "second_same_month_share": co["second_same_month_share"],
+    }
+    vp = ROOT / "reports" / "validation.json"
+    v = json.loads(vp.read_text())
+    v["cohorts"] = {"definition": cohort_matrix.__doc__.strip(), "max_k": MAX_K, "min_cohort": MIN_COHORT,
+                    "all_states": co, "state_SP": cohort_matrix(d, "SP")}
+    vp.write_text(json.dumps(v, indent=2, default=str))
+
     out["note"] = "Delivered orders only, unless a field says otherwise. Months with <10% of the median monthly orders are 'partial'."
     (ROOT / "reports" / "eda_summary.json").write_text(json.dumps(out, indent=1, default=str))
     print(json.dumps(out, default=str))

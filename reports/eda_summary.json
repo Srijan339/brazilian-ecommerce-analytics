@@ -24,7 +24,38 @@
    "Sunday": 11635,
    "Saturday": 10555
   },
-  "yoy_jan_aug": 1.4336
+  "yoy_jan_aug": 1.4336,
+  "hour_share": {
+   "0": 0.0241,
+   "1": 0.0117,
+   "2": 0.0051,
+   "3": 0.0027,
+   "4": 0.0021,
+   "5": 0.0019,
+   "6": 0.005,
+   "7": 0.0124,
+   "8": 0.0301,
+   "9": 0.0482,
+   "10": 0.062,
+   "11": 0.0662,
+   "12": 0.0601,
+   "13": 0.0654,
+   "14": 0.0662,
+   "15": 0.0648,
+   "16": 0.0671,
+   "17": 0.0618,
+   "18": 0.0579,
+   "19": 0.0601,
+   "20": 0.0623,
+   "21": 0.0626,
+   "22": 0.0587,
+   "23": 0.0416
+  },
+  "hour_share_10_22_mean": 0.0627,
+  "hour_share_02_07_total": 0.0292,
+  "busiest_weekday": "Monday",
+  "quietest_weekday": "Saturday",
+  "weekend_share": 0.23
  },
  "products": {
   "categories": 74,
@@ -196,7 +227,26 @@
    "books_general_interest": 4.535,
    "food_drink": 4.443,
    "books_technical": 4.427
-  }
+  },
+  "late_share_of_negative": 0.3245
+ },
+ "cohorts": {
+  "end_date": "2018-08-29",
+  "cohorts": 23,
+  "greyed": [
+   "2016-09",
+   "2016-10",
+   "2016-12"
+  ],
+  "month1_median": 0.0049,
+  "month1_mean": 0.0048,
+  "month0_median": 0.013,
+  "max_cell_k1_plus": 0.0072,
+  "rate_90d_median": 0.0232,
+  "rate_180d_median": 0.0315,
+  "second_orders": 2801,
+  "median_days_to_second": 29.0,
+  "second_same_month_share": 0.417
  },
  "note": "Delivered orders only, unless a field says otherwise. Months with <10% of the median monthly orders are 'partial'."
 }

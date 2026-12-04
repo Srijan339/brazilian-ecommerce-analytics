@@ -43,6 +43,9 @@ Revenue per Customer = DIVIDE ( [Total Revenue], [Total Customers] )
 | Orders from Repeat Customers (order level) | Orders by those customers ÷ orders | 6.1% | — | "What share of volume is repeat business?" Always higher than the customer-level rate, because each repeat customer contributes at least 2 orders |
 | Average Customer Value | Revenue ÷ customers | R$165.17 | — | Same as revenue per customer |
 | Customer Distribution | Customers by state | SP 42% of orders | — | Concentration risk |
+| Cohort Retention, month k | Customers whose first delivered order was in cohort month c and who placed another delivered order in month c + k, ÷ cohort size. Blank once c + k is after the last delivered purchase | Median month 1: 0.49% (`eda_summary.cohorts.month1_median`) | — | Full method in [07_cohort_methodology.md](07_cohort_methodology.md) |
+| 90 / 180-Day Repeat Rate | Customers with a second delivered order within 90 / 180 days of the first, ÷ cohort size (cohorts with a complete window only) | Medians 2.32% / 3.15% (`cohorts.rate_90d_median`, `rate_180d_median`) | — | Cumulative, so not comparable with a single month cell |
+| Days to Second Order | Days between the first and second delivered purchase dates | Median 29 (`cohorts.median_days_to_second`) | — | Biased low for recent cohorts (right-censoring) |
 
 ```dax
 Customer Order Count = CALCULATE ( DISTINCTCOUNT ( fact_orders[order_id] ), fact_orders[order_status] = "delivered" )
@@ -119,4 +122,4 @@ Payment Method Share = DIVIDE ( [Total Payment Value], CALCULATE ( [Total Paymen
 
 ## Validation methodology
 
-Each KPI was computed twice, independently: in pandas (`src/pipeline.py`, `src/analysis.py`) and in the dashboard's JavaScript. The two were compared for the default view and for a filtered slice (see [`05_qa_report.md`](05_qa_report.md)). Revenue never sums `payment_value` together with item values, and order-level averages are computed on `fact_orders` (one row per order), never on an item join.
+Each KPI was computed twice, independently: in pandas (`src/pipeline.py`, `src/analysis.py`) and in the dashboard's JavaScript. Since round 3, `src/validate.py` recomputes the headline KPIs, the filtered slice and the cohort matrix a third time from the raw CSVs, and again from the shipped `docs/data/*.json`, and exits with an error on any difference from `reports/validation.json`. The two were compared for the default view and for a filtered slice (see [`05_qa_report.md`](05_qa_report.md)). Revenue never sums `payment_value` together with item values, and order-level averages are computed on `fact_orders` (one row per order), never on an item join.

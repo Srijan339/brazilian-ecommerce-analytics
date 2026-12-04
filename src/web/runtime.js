@@ -3,12 +3,13 @@
 (function () {
   const SOURCES = { orders: 'data/orders.json', items: 'data/items.json', brazil_states: 'data/brazil_states.json' };
   const COLUMNAR = { orders: true, items: true };
-  const DEFAULTS = { from: '2016-09', to: '2018-10', cat: '', state: '', scope: 'delivered' };
   const store = {}, calcs = {}, draws = {}, listeners = [];
   const REDUCE = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let saved = {}; try { saved = JSON.parse(sessionStorage.getItem('ol-params') || '{}'); } catch (e) { /* storage blocked */ }
-  let params = Object.assign({}, DEFAULTS, saved);
-  const pkey = () => JSON.stringify(params);
+  // Defaults come from core.js (OL.DEFAULTS), which loads after this file, so params start lazily.
+  let params = null;
+  const cur = () => params || (params = Object.assign({}, window.OL.DEFAULTS, saved));
+  const pkey = () => JSON.stringify(cur());
   // #tab links select a tab; they must not act as a scroll target (the sections share the tab ids),
   // so re-set the hash with replaceState, which never scrolls, and start at the top.
   if (location.hash) {
@@ -19,7 +20,7 @@
   // ?theme=light|dark picks the theme (stored the same way as the header toggle).
   const qTheme = new URLSearchParams(location.search).get('theme');
   if (qTheme === 'light' || qTheme === 'dark') { try { localStorage.setItem('ol-theme', qTheme); } catch (e) { /* storage blocked */ } }
-  const persist = () => { try { sessionStorage.setItem('ol-params', JSON.stringify(params)); } catch (e) { /* storage blocked */ } };
+  const persist = () => { try { sessionStorage.setItem('ol-params', JSON.stringify(cur())); } catch (e) { /* storage blocked */ } };
 
   // Columnar {n, cols: {name: {v: [...], dict?: [...]}}} -> row objects shaped like d3.csv output
   // (blank cells become '', exactly as in the CSV extracts the engine was written for).
@@ -103,9 +104,9 @@
       schedule();
     },
     onData: (fn) => { listeners.push(fn); schedule(); },
-    params: () => Object.assign({}, params),
-    setParams: (o) => { Object.assign(params, o); persist(); schedule(); },
-    resetParams: () => { params = Object.assign({}, DEFAULTS); try { sessionStorage.removeItem('ol-params'); } catch (e) { /* */ } schedule(); },
+    params: () => Object.assign({}, cur()),
+    setParams: (o) => { Object.assign(cur(), o); persist(); schedule(); },
+    resetParams: () => { params = Object.assign({}, window.OL.DEFAULTS); try { sessionStorage.removeItem('ol-params'); } catch (e) { /* */ } schedule(); },
     setLink: (id) => { history.replaceState(null, '', '#' + id); },
     refresh: () => {},
     colors: ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)'],

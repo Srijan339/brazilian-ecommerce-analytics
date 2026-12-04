@@ -2,10 +2,11 @@
    page.html / core.js / pages.js run on GitHub Pages or any static server. */
 (function () {
   const SOURCES = { orders: 'data/orders.csv', items: 'data/items.csv', brazil_states: 'data/brazil_states.json' };
-  const DEFAULTS = { from: '2016-09', to: '2018-10', cat: '', state: '', scope: 'delivered' };
   const store = {}, calcs = {}, draws = {}, listeners = [];
-  let params = Object.assign({}, DEFAULTS, JSON.parse(sessionStorage.getItem('ol-params') || '{}'));
-  const pkey = () => JSON.stringify(params);
+  // Defaults come from core.js (OL.DEFAULTS), which loads after this file, so params start lazily.
+  let params = null;
+  const cur = () => params || (params = Object.assign({}, window.OL.DEFAULTS, JSON.parse(sessionStorage.getItem('ol-params') || '{}')));
+  const pkey = () => JSON.stringify(cur());
 
   function load(id) {
     if (store[id]) return;
@@ -45,9 +46,9 @@
     data, calc: (id, o) => { calcs[id] = { inputs: o.inputs, fn: o.fn, key: null, ins: [] }; },
     draw: (name, fn) => { if (fn) draws[name] = typeof fn === 'function' ? fn : fn.update; schedule(); },
     onData: (fn) => { listeners.push(fn); schedule(); },
-    params: () => Object.assign({}, params),
-    setParams: (o) => { Object.assign(params, o); sessionStorage.setItem('ol-params', JSON.stringify(params)); schedule(); },
-    resetParams: () => { params = Object.assign({}, DEFAULTS); sessionStorage.removeItem('ol-params'); schedule(); },
+    params: () => Object.assign({}, cur()),
+    setParams: (o) => { Object.assign(cur(), o); sessionStorage.setItem('ol-params', JSON.stringify(cur())); schedule(); },
+    resetParams: () => { params = Object.assign({}, window.OL.DEFAULTS); sessionStorage.removeItem('ol-params'); schedule(); },
     setLink: (id) => { history.replaceState(null, '', '#' + id); },
     refresh: () => {},
     colors: ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)'],

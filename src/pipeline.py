@@ -53,6 +53,18 @@ def profile(dfs):
     return out
 
 
+def slice_reference(d, it, cat="bed_bath_table", state="SP", lo="2017-01", hi="2017-12"):
+    """Dashboard rule for a category filter: an order is in scope if it has at least one item of the
+    category; revenue counts only that category's items."""
+    o = d[(d.customer_state == state) & d.purchase_month.between(lo, hi)]
+    ci = it[it.order_id.isin(o.order_id) & (it.category == cat)]
+    o = o[o.order_id.isin(ci.order_id)]
+    return {"filters": {"category": cat, "state": state, "from": lo, "to": hi, "scope": "delivered"},
+            "revenue": round(float(ci.price.sum() + ci.freight_value.sum()), 2), "orders": int(len(o)),
+            "customers_unique": int(o.customer_unique_id.nunique()), "avg_review": round(float(o.review_score.mean()), 3),
+            "late_rate": round(float(o.is_late.mean()), 4)}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--raw")
@@ -207,6 +219,8 @@ def main():
     def r(x, n=2):
         return x.round(n)
 
+    day0 = fo.purchase_date.min().to_period("M").start_time
+
     ex = pd.DataFrame({
         "m": fo.purchase_month,
         "cu": fo.customer_unique_id.map(cust_idx),
@@ -220,7 +234,9 @@ def main():
         "ins": fo.order_id.map(inst).astype("Int64"),
         "dd": r(fo.delivery_days, 1), "dl": r(fo.delay_days, 1), "lt": fo.is_late.astype("Int64"),
         "rv": fo.review_score.astype("Int64"),
-        "wd": fo.order_purchase_timestamp.dt.weekday,  # 0 = Monday
+        # purchase day as days since the 1st of the first purchase month (the engine derives the
+        # weekday from it, so no separate weekday column is shipped)
+        "dy": (fo.purchase_date - day0).dt.days,
         "hr": fo.order_purchase_timestamp.dt.hour,
     })
     ex.to_csv(dash / "orders.csv", index=False)
@@ -246,7 +262,17 @@ def main():
             "late_rate": round(float(d.is_late.mean()), 4),
             "avg_review": round(float(d.review_score.mean()), 3),
             "repeat_customer_rate": round(float((d.groupby("customer_unique_id").size() > 1).mean()), 4),
+            "avg_estimated_days": round(float((d.delivery_days - d.delay_days).mean()), 2),
+            "avg_delay_when_late": round(float(d.delay_days[d.is_late == 1].mean()), 2),
+            "review_late": round(float(d.review_score[d.is_late == 1].mean()), 3),
+            "review_ontime": round(float(d.review_score[d.is_late == 0].mean()), 3),
+            "payment_value_by_method": {k: round(float(v), 2) for k, v in
+                pay[pay.order_id.isin(d.order_id)].groupby("payment_type").payment_value.sum().items()},
+            "top8_category_revenue": {k: round(float(v), 2) for k, v in
+                d_items.assign(rev=d_items.price + d_items.freight_value).groupby("category").rev.sum().nlargest(8).items()},
         },
+        "reference_status_counts_all_months": {k: int(v) for k, v in o.order_status.value_counts().items()},
+        "reference_slice_bed_bath_table_SP_2017": slice_reference(d, it),
         "reference_all_statuses": {
             "orders": int(len(o)), "customers_unique": int(cu.customer_unique_id.nunique()),
             "items": int(len(it)), "payment_value": round(float(pay.payment_value.sum()), 2),

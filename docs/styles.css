@@ -142,6 +142,15 @@ body:has(.ol-light) { background: #F6F5FB; }
   --cds-text-secondary: #5f6368; --cds-chart-grid: #ececea; --cds-chart-axis: #b9bcc0; --cds-chart-muted: #c4c7cc; --cds-chart-reference: #8a8d91;
   --cds-surface-popover: #fff; --cds-border: #e3e3df; }
 .ol.ol-dark, .ol.ol-light { background: var(--color-bg); color: var(--color-fg); padding: var(--cds-pad-lg); border-radius: var(--cds-radius); }
+/* customer cohort heatmap */
+.ol-note { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); border-left: 3px solid var(--c1, var(--color-accent)); padding: 4px 10px; margin: 0 0 var(--cds-gap-sm); }
+.ol-scroll-x { overflow-x: auto; }
+.ol-co-v { font-size: 11px; fill: var(--color-fg); font-variant-numeric: tabular-nums; }
+.ol-co-v.on-dark { fill: #fff; }
+.ol-co-row.is-grey .ol-co-v, .ol-co-row.is-grey .ol-ax, .ol-co-s.is-recent { fill: var(--color-fg-muted); }
+.ol-co-row.is-grey .ol-co-v, .ol-co-row.is-grey .ol-ax { font-style: italic; }
+.ol-co-legend { flex-wrap: wrap; justify-content: flex-start; }
+.ol-co-key { flex-basis: 100%; }
 
 /* ===== genz.css ===== */
 /* ===== Gen Z theme (layered on style.css + extras.css). Shared by the Claude dashboard (.gz.gz-art)

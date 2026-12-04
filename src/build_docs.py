@@ -36,6 +36,7 @@ TITLES = {
     "Revenue by customer state": "States that spend the most 💰",
     "Customer order frequency": "One and done? 🔁",
     "Customer value segments": "Big spenders vs small baskets",
+    "Customer cohort retention": "Customer cohort retention",
     "Top categories by revenue": "Category leaderboard 🥇",
     "Product demand: items sold": "Flying off the shelves 🚀",
     "Category performance and contribution": "The full category breakdown 📊",
