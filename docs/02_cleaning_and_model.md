@@ -70,3 +70,11 @@ The dashboard loads two compact files built from the model (sizes in the README,
 * `dashboard/data/items.csv`: one row per item: order row number, category, price, freight, seller number and seller state.
 
 Keeping both grains lets every filter (month range, category, customer state, status) recompute exact distinct counts in the browser instead of reading pre-aggregated values that cannot be re-summed.
+
+## 2.6 Design notes
+
+**Each fact keeps its own grain.** Order items and payments are different grains: one order can have several items and several payment instruments, so joining items directly to payments is many-to-many and multiplies values. Each is aggregated to order level first (as `fact_orders` does) whenever both are needed.
+
+**Distinct counts under filters.** The dashboard ships order- and item-level rows, not pre-summed cubes, and recounts distinct orders and customers (JavaScript `Set`s) for each filter combination, caching the result by filter key. Pre-aggregated distinct counts cannot be added up across months, categories or states, so this is what keeps every filtered KPI exact.
+
+**Payload and scaling.** Those row-level extracts are almost all of the payload (README, Benchmarks). At a larger scale, aggregation would move into a warehouse (for example BigQuery or DuckDB) queried per filter, or common slices would be pre-built as cubes with drill-through to row-level detail. For the current size, integer-encoding the extracts or loading aggregates first would shrink the download.

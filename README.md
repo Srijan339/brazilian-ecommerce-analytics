@@ -73,12 +73,12 @@ Exact formulas, DAX equivalents and reference values are in [docs/03_kpi_diction
 * **GMV R$15.42M** from 96,478 delivered orders; average order value **R$159.83**. Jan–Aug 2018 GMV was +143% on Jan–Aug 2017; Nov 2017 (Black Friday) was the peak month.
 * **Delivery**: 12.6 days on average against a promised 23.7 days, yet 6.8% still arrive late. Late orders average 2.27★ vs 4.29★ on time [association, not proven cause].
 * **Where late orders are**: SP 27.9% and RJ 22.9% of all late orders (50.7% together); AL has the highest late rate among states with 100+ orders, 21.4%, on 397 orders.
-* **Split-checkout discovery**: 28.1% of customers with 2+ orders placed every extra order on the same day as the first, and 68.2% of same-month second orders came within an hour. These are split baskets, not loyalty, so the repeat-customer rate is reported as **2.16%** (different day) rather than 3.00% (any second order). See [docs/07](docs/07_cohort_methodology.md).
+* **Split-checkout discovery**: 28.1% of customers with 2+ orders placed every extra order on the same day as the first, and 68.2% of same-month second orders came within an hour. These are split baskets, not loyalty, so the repeat-customer rate is reported as **2.16%** (different day) rather than 3.00% (any second order). See [docs/06](docs/06_cohort_methodology.md).
 * **Cohorts**: no monthly cohort retains more than 0.72% of customers in any later month; the median different-day second order comes 106 days after the first.
 * **Sellers**: 52 of the 627 sellers with 30+ orders are late at least twice as often as average → 11.0% of late seller-orders, 3.81★ vs 4.14★. Re-ranked on single-seller orders only, 51 of the 52 still qualify. The top 10% of sellers earn 66.3% of GMV.
 * **Shopping times**: a plateau from 10:00 to 22:00 (about 6.3% of orders per hour); Monday busiest, Saturday quietest; weekends 23% of orders.
 
-Evidence, hypotheses and recommendations: [docs/04_insights.md](docs/04_insights.md). What the data cannot show: [docs/08_limitations.md](docs/08_limitations.md).
+Evidence, hypotheses and recommendations: [docs/04_insights.md](docs/04_insights.md). What the data cannot show: [docs/07_limitations.md](docs/07_limitations.md).
 
 ## Features
 
@@ -199,7 +199,7 @@ Mutation test: 17 known errors planted one at a time, 17 caught. Docs check: 419
 │   └── web/                 # runtime.js + shell.css (Pages-only shell)
 ├── dashboard/               # shared dashboard engine (core.js, pages.js, extras.js), page.html, styles, data/
 ├── docs/                    # GitHub Pages root (index.html, app.js, styles.css, data/ are generated)
-│   ├── 01…08_*.md           # project documents
+│   ├── 01…07_*.md           # project documents
 │   └── screenshots/
 ├── reports/                 # data_quality.json, eda_summary.json, validation.json, benchmark.json
 ├── data/raw/                # put the Kaggle CSVs here (git-ignored)
@@ -234,11 +234,11 @@ Edit the sources (`dashboard/*`, `src/*`), never the generated files in `docs/`.
 
 ## Limitations
 
-GMV is not profit (no commission or cost data); repeat buying is inferred from timestamps; lateness is recorded per order, not per seller; review links to delivery are associations, not proven causes; the last months of 2018 are right-censored. Details, and what a profitability analysis would need: [docs/08_limitations.md](docs/08_limitations.md).
+GMV is not profit (no commission or cost data); repeat buying is inferred from timestamps; lateness is recorded per order, not per seller; review links to delivery are associations, not proven causes; the last months of 2018 are right-censored. Details, and what a profitability analysis would need: [docs/07_limitations.md](docs/07_limitations.md).
 
 ## Documents
 
-[01 Data understanding](docs/01_data_understanding.md) · [02 Cleaning and model](docs/02_cleaning_and_model.md) · [03 KPI dictionary and DAX](docs/03_kpi_dictionary.md) · [04 Insights](docs/04_insights.md) · [05 QA report](docs/05_qa_report.md) · [06 Portfolio and interview](docs/06_portfolio_and_interview.md) · [07 Cohort methodology](docs/07_cohort_methodology.md) · [08 Limitations](docs/08_limitations.md)
+[01 Data understanding](docs/01_data_understanding.md) · [02 Cleaning and model](docs/02_cleaning_and_model.md) · [03 KPI dictionary and DAX](docs/03_kpi_dictionary.md) · [04 Insights](docs/04_insights.md) · [05 QA report](docs/05_qa_report.md) · [06 Cohort methodology](docs/06_cohort_methodology.md) · [07 Limitations](docs/07_limitations.md)
 
 ## License and data attribution
 

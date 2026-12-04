@@ -106,4 +106,4 @@ erDiagram
 
 ## 1.7 Analytical limitations
 
-Moved to [08_limitations.md](08_limitations.md), which also covers what a profitability analysis would need.
+Moved to [07_limitations.md](07_limitations.md), which also covers what a profitability analysis would need.

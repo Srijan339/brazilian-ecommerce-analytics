@@ -101,5 +101,5 @@ Tags: **[Correlation]** the evidence is an association in historical data, so a 
 * **Manage expectations with realistic estimates.** Deliveries take 12.6 days against a 23.7-day promise (E `delivery.avg_days`, `avg_estimated_days`), yet 6.8% still arrive late. Use per-route estimates rather than a single padded value. [Correlation between missed estimates and low reviews]
 * **Follow up on 1–2★ reviews of late orders first:** that is where the low ratings concentrate (see Delivery). [Descriptive]
 
-For what profit-based recommendations would need, see [08_limitations.md](08_limitations.md).
+For what profit-based recommendations would need, see [07_limitations.md](07_limitations.md).
 

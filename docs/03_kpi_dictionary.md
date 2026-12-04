@@ -44,11 +44,11 @@ GMV per Customer = DIVIDE ( [GMV], [Total Customers] )
 | **Orders from Repeat Customers** (order level, primary) | Orders placed by different-day repeat customers ÷ orders | 4.48% (`repeat_order_share_distinct_days`) | — | "What share of volume is repeat business?" Always higher than the customer-level rate, because each repeat customer places at least 2 orders |
 | Orders from Repeat Customers incl. same-day (secondary) | Orders by customers with any 2+ orders ÷ orders | 6.14% (`repeat_order_share_any_order`) | — | Old definition |
 
-**Why the repeat definition changed (round 3).** Among customers whose second delivered order fell in the same calendar month as the first, 71.0% placed it on the same day and 68.2% within one hour (`eda_summary.cohorts.m0_second_same_day_share`, `m0_second_within_1h_share`). Those orders look like split checkouts (several baskets or sellers in one shopping session), not customers coming back. Counting them inflates the repeat rate from 2.16% to 3.0%. The different-day rule is the primary KPI everywhere (Overview, Customers, cohort 90/180-day rates and days to second order). The old figure stays visible as a secondary metric. Order timestamps cannot prove intent, so the true value lies between the two. Full analysis: [07_cohort_methodology.md](07_cohort_methodology.md) §7.5.
+**Why the repeat definition changed (round 3).** Among customers whose second delivered order fell in the same calendar month as the first, 71.0% placed it on the same day and 68.2% within one hour (`eda_summary.cohorts.m0_second_same_day_share`, `m0_second_within_1h_share`). Those orders look like split checkouts (several baskets or sellers in one shopping session), not customers coming back. Counting them inflates the repeat rate from 2.16% to 3.0%. The different-day rule is the primary KPI everywhere (Overview, Customers, cohort 90/180-day rates and days to second order). The old figure stays visible as a secondary metric. Order timestamps cannot prove intent, so the true value lies between the two. Full analysis: [06_cohort_methodology.md](06_cohort_methodology.md) §6.5.
 
 | Average Customer Value | GMV ÷ customers | R$165.17 | — | Same as GMV per customer |
 | Customer Distribution | Customers by state | SP 42% of orders | — | Concentration risk |
-| Cohort Retention, month k | Customers whose first delivered order was in cohort month c and who placed another delivered order in month c + k, ÷ cohort size. Blank once c + k is after the last delivered purchase | Median month 1: 0.49% (`eda_summary.cohorts.month1_median`) | — | Full method in [07_cohort_methodology.md](07_cohort_methodology.md) |
+| Cohort Retention, month k | Customers whose first delivered order was in cohort month c and who placed another delivered order in month c + k, ÷ cohort size. Blank once c + k is after the last delivered purchase | Median month 1: 0.49% (`eda_summary.cohorts.month1_median`) | — | Full method in [06_cohort_methodology.md](06_cohort_methodology.md) |
 | 90 / 180-Day Repeat Rate | Customers whose second delivered order, placed on a different day, came within 90 / 180 days of the first, ÷ cohort size (cohorts with a complete window only) | Medians 1.31% / 1.88% (`cohorts.rate_90d_median`, `rate_180d_median`) | — | Cumulative, so not comparable with a single month cell |
 | Days to Second Order | Days between the purchase dates of the first and the second delivered order (different-day rule) | Median 106, cohorts observed ≥ 180 days (`cohorts.median_days_to_second`) | — | Not shown for cohorts with a shorter history (right-censoring) |
 
@@ -128,6 +128,28 @@ Negative Review % = DIVIDE ( CALCULATE ( [Reviewed Orders], fact_orders[review_s
 Total Payment Value = CALCULATE ( SUM ( fact_payments[payment_value] ), fact_orders[order_status] = "delivered" )
 Average Payment Value = DIVIDE ( [Total Payment Value], CALCULATE ( DISTINCTCOUNT ( fact_payments[order_id] ), fact_orders[order_status] = "delivered" ) )
 Payment Method Share = DIVIDE ( [Total Payment Value], CALCULATE ( [Total Payment Value], ALL ( fact_payments[payment_type] ) ) )
+```
+
+## SQL reference
+
+The headline figures expressed as SQL over the raw Olist tables (SQLite syntax), for checking them in a database.
+
+```sql
+-- GMV and AOV by month, delivered orders, without double counting
+WITH order_gmv AS (
+  SELECT oi.order_id, SUM(oi.price + oi.freight_value) AS gmv
+  FROM order_items oi GROUP BY oi.order_id)
+SELECT strftime('%Y-%m', o.order_purchase_timestamp) AS month,
+       SUM(g.gmv) AS gmv, COUNT(*) AS orders, SUM(g.gmv) * 1.0 / COUNT(*) AS aov
+FROM orders o JOIN order_gmv g USING (order_id)
+WHERE o.order_status = 'delivered'
+GROUP BY 1 ORDER BY 1;
+
+-- Repeat customer rate: delivered orders on 2+ different purchase days
+SELECT AVG(days >= 2) AS repeat_rate FROM (
+  SELECT c.customer_unique_id, COUNT(DISTINCT date(o.order_purchase_timestamp)) AS days
+  FROM orders o JOIN customers c USING (customer_id)
+  WHERE o.order_status = 'delivered' GROUP BY 1);
 ```
 
 ## Validation methodology

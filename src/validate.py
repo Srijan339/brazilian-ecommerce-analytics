@@ -305,7 +305,7 @@ def mutation_test(raw_res, ext_res, eng):
 
 # ------------------------------------------------ docs vs JSON: every figure must come from a report file
 DOC_FILES = ["README.md", "docs/01_data_understanding.md", "docs/02_cleaning_and_model.md", "docs/03_kpi_dictionary.md",
-             "docs/04_insights.md", "docs/06_portfolio_and_interview.md", "docs/07_cohort_methodology.md", "docs/08_limitations.md"]
+             "docs/04_insights.md", "docs/06_cohort_methodology.md", "docs/07_limitations.md"]
 # docs/05_qa_report.md is a dated test log: its tables record what each run returned (including superseded
 # values kept on purpose), so it is not checked against the current JSON.
 DOC_SOURCES = ["eda_summary.json", "validation.json", "data_quality.json", "benchmark.json"]

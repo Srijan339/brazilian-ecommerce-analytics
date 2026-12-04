@@ -107,7 +107,7 @@
         if (O.lt[i] === 1) { rlS += r; rlN++; } else if (O.lt[i] === 0) { roS += r; roN++; } }
     }
     // Repeat customer (primary): delivered orders on 2+ different purchase days; same-day second orders are
-    // mostly split checkouts (docs/07). The *_any figures keep the older rule: any 2+ orders.
+    // mostly split checkouts (docs/06). The *_any figures keep the older rule: any 2+ orders.
     let rep = 0, repOrders = 0, repAny = 0, repAnyOrders = 0;
     custs.forEach(([n, , multi]) => { if (n > 1) { repAny++; repAnyOrders += n; } if (multi) { rep++; repOrders += n; } });
     const sellers = new Map(), cats = new Set();
